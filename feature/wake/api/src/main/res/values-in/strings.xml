@@ -160,4 +160,7 @@
     <string name="feature_wake_api_collection_schedule">Interval %1$s. Android dapat menunda pemeriksaan berikutnya.</string>
     <string name="feature_wake_api_collection_minutes">%1$d mnt</string>
     <string name="feature_wake_api_collection_hours">%1$d j</string>
+    <string name="feature_wake_api_collection_limit">Batas peristiwa</string>
+    <string name="feature_wake_api_collection_trim">Pemeriksaan berikutnya hanya menyimpan %1$d peristiwa terbaru. Lainnya akan dihapus permanen. Ini dapat memengaruhi analisis. Kurangi batas?</string>
+    <string name="feature_wake_api_collection_rows">Relasi dan hasil harian sejak proses dimulai · %1$d tetap, %2$d ditulis, %3$d dihapus. Penghitung ada di RAM.</string>
 </resources>

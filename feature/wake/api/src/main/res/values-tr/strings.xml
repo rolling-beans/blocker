@@ -184,4 +184,7 @@
     <string name="feature_wake_api_collection_schedule">Aralık %1$s. Android sonraki denetimi geciktirebilir.</string>
     <string name="feature_wake_api_collection_minutes">%1$d dk</string>
     <string name="feature_wake_api_collection_hours">%1$d sa</string>
+    <string name="feature_wake_api_collection_limit">Olay sınırı</string>
+    <string name="feature_wake_api_collection_trim">Sonraki denetimde yalnızca en yeni %1$d olay saklanır. Eski olaylar kalıcı olarak silinir. Bu, analizi etkileyebilir. Sınır azaltılsın mı?</string>
+    <string name="feature_wake_api_collection_rows">İşlem başından beri bağlantılar ve günlük sonuçlar · %1$d aynı, %2$d yazıldı, %3$d silindi. Sayaçlar RAM’de tutulur.</string>
 </resources>

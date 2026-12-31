@@ -210,4 +210,7 @@
     <string name="feature_wake_api_collection_schedule">每隔 %1$s 检查一次。Android 可能推迟下一次检查。</string>
     <string name="feature_wake_api_collection_minutes">%1$d 分钟</string>
     <string name="feature_wake_api_collection_hours">%1$d 小时</string>
+    <string name="feature_wake_api_collection_limit">事件上限</string>
+    <string name="feature_wake_api_collection_trim">下次检测时仅保留最新 %1$d 条事件。之前的事件将永久删除，可能影响分析。是否降低上限？</string>
+    <string name="feature_wake_api_collection_rows">进程启动后的关联和每日结果 · 未变 %1$d，写入 %2$d，删除 %3$d。计数器仅存于内存。</string>
 </resources>

@@ -41,6 +41,7 @@ import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
 import com.merxury.blocker.core.designsystem.component.DropDownMenuItem
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.wake.WakeRowCounts
 import com.merxury.blocker.core.ui.LocalSnackbarHostState
 import com.merxury.blocker.feature.wake.api.R.string
 import com.merxury.blocker.core.ui.R.string as coreString
@@ -70,6 +71,7 @@ internal fun WakeOverviewRoute(
             snackbar.showSnackbar(saveFailure)
         }
     }
+    val rowCounts by viewModel.rowCounts.collectAsStateWithLifecycle()
     val collection by viewModel.collection.collectAsStateWithLifecycle(initialValue = null)
     WakeOverviewScreen(
         state = if (collection == null) WakeOverviewUiState.Loading else state,
@@ -78,6 +80,7 @@ internal fun WakeOverviewRoute(
         onAppClick = onAppClick,
         collection = collection ?: WakeCollection(),
         onCollectionChange = viewModel::setCollection,
+        rowCounts = rowCounts,
     )
 }
 
@@ -90,10 +93,11 @@ internal fun WakeOverviewScreen(
     modifier: Modifier = Modifier,
     collection: WakeCollection = WakeCollection(),
     onCollectionChange: (WakeCollection) -> Unit = {},
+    rowCounts: WakeRowCounts = WakeRowCounts(),
 ) {
     var editCollection by rememberSaveable { mutableStateOf(false) }
     if (editCollection && state != WakeOverviewUiState.Loading) {
-        WakeCollectionDialog(collection, onCollectionChange) { editCollection = false }
+        WakeCollectionDialog(collection, rowCounts, onCollectionChange) { editCollection = false }
     }
     var blockedExpanded by rememberSaveable { mutableStateOf(false) }
     var trustedExpanded by rememberSaveable { mutableStateOf(false) }

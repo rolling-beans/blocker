@@ -208,4 +208,7 @@
     <string name="feature_wake_api_collection_schedule">Intervalo de %1$s. Android puede retrasar la siguiente comprobación.</string>
     <string name="feature_wake_api_collection_minutes">%1$d min</string>
     <string name="feature_wake_api_collection_hours">%1$d h</string>
+    <string name="feature_wake_api_collection_limit">Límite de eventos</string>
+    <string name="feature_wake_api_collection_trim">La próxima comprobación conservará solo los últimos %1$d eventos. El resto se borrará de forma permanente. Esto puede afectar al análisis. ¿Reducir el límite?</string>
+    <string name="feature_wake_api_collection_rows">Relaciones y resultados diarios desde el inicio del proceso · %1$d sin cambios, %2$d guardados, %3$d eliminados. Contadores en RAM.</string>
 </resources>

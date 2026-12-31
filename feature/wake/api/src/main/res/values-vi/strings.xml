@@ -160,4 +160,7 @@
     <string name="feature_wake_api_collection_schedule">Khoảng cách giữa các lần kiểm tra là %1$s. Android có thể trì hoãn lần tiếp theo.</string>
     <string name="feature_wake_api_collection_minutes">%1$d phút</string>
     <string name="feature_wake_api_collection_hours">%1$d giờ</string>
+    <string name="feature_wake_api_collection_limit">Giới hạn sự kiện</string>
+    <string name="feature_wake_api_collection_trim">Lần kiểm tra tiếp theo chỉ giữ %1$d sự kiện mới nhất. Các sự kiện cũ hơn sẽ bị xóa vĩnh viễn và có thể ảnh hưởng đến kết quả. Giảm giới hạn?</string>
+    <string name="feature_wake_api_collection_rows">Liên kết và kết quả hằng ngày từ khi bắt đầu tiến trình · %1$d không đổi, %2$d đã ghi, %3$d đã xóa. Bộ đếm trong RAM.</string>
 </resources>

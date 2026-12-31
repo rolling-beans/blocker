@@ -46,6 +46,11 @@ import javax.inject.Singleton
 private const val USER_CHECK = "wake-user-check"
 private const val PERIOD_MINUTES = "wake-period-minutes"
 
+internal fun WakeCollection.allowsCapture(button: Boolean, period: Int, attempt: Int): Boolean = when {
+    button -> manualAllowed && (automatic || attempt == 0)
+    else -> automatic && (period == 0 || period == intervalMinutes)
+}
+
 @HiltWorker
 class WakeHistoryWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -69,13 +74,13 @@ class WakeHistoryWorker @AssistedInject constructor(
         if (interval != 0 && (!policy.automatic || interval != policy.intervalMinutes)) return Result.success()
         val success = protection.reconcile {
             val current = preferences.userData.first().wakeCollection
-            if (button) {
-                current.manualAllowed && (current.automatic || runAttemptCount == 0)
-            } else {
-                current.automatic && (interval == 0 || current.intervalMinutes == interval)
-            }
+            current.allowsCapture(button, interval, runAttemptCount)
         }
-        return if (success) Result.success() else retryOrFail()
+        return when {
+            success -> Result.success()
+            button && !policy.automatic -> Result.failure()
+            else -> retryOrFail()
+        }
     }
 }
 

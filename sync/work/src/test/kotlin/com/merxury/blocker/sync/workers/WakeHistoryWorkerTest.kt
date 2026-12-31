@@ -96,6 +96,22 @@ class WakeHistoryWorkerTest {
         assertThat(repository.accessChecks).isEqualTo(1)
     }
 
+    @Test
+    fun givenQuietModes_whenAnOldOrRetriedWorkItemRuns_thenOnlyAFreshButtonCanCollect() {
+        val manual = WakeCollection(WakeCollectionMode.MANUAL)
+        val off = WakeCollection(WakeCollectionMode.OFF)
+        for (button in listOf(false, true)) {
+            for (attempt in 0..2) {
+                assertThat(off.allowsCapture(button, 0, attempt)).isFalse()
+                assertThat(manual.allowsCapture(button, 0, attempt)).isEqualTo(button && attempt == 0)
+            }
+        }
+        assertThat(manual.allowsCapture(false, 30, 0)).isFalse()
+        assertThat(WakeCollection().allowsCapture(false, 0, 0)).isTrue()
+        assertThat(WakeCollection().allowsCapture(false, 30, 0)).isTrue()
+        assertThat(WakeCollection().allowsCapture(false, 60, 0)).isFalse()
+    }
+
     private fun TestScope.worker(attempt: Int = 0, button: Boolean = false, interval: Int = 0): WakeHistoryWorker {
         val manager = WakeProtectionManager(repository, UnusedWakeProtection, WakeRuleLock(), StandardTestDispatcher(testScheduler))
         return TestListenableWorkerBuilder<WakeHistoryWorker>(context)

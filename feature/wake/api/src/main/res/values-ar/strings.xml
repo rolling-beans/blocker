@@ -280,4 +280,7 @@
     <string name="feature_wake_api_collection_schedule">الفاصل %1$s. قد يؤجل Android الفحص التالي.</string>
     <string name="feature_wake_api_collection_minutes">%1$d د</string>
     <string name="feature_wake_api_collection_hours">%1$d س</string>
+    <string name="feature_wake_api_collection_limit">حد الأحداث</string>
+    <string name="feature_wake_api_collection_trim">عند التحقق التالي سيتم حفظ أحدث %1$d من الأحداث فقط وحذف الأحداث الأقدم نهائيًا. قد يؤثر ذلك على التحليل. هل تريد تقليل الحد؟</string>
+    <string name="feature_wake_api_collection_rows">الروابط والنتائج اليومية منذ بدء العملية · %1$d دون تغيير، %2$d مكتوبة، %3$d محذوفة. العدادات في الذاكرة فقط.</string>
 </resources>

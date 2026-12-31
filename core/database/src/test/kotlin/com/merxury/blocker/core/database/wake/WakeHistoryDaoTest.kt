@@ -9,6 +9,7 @@ import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.wake.SYSTEM_WAKE_EVENTS
+import com.merxury.blocker.core.model.wake.WakeRowCounts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -179,14 +180,14 @@ class WakeHistoryDaoTest {
         try {
             val dao = db.history()
             val batchWall = 10_000L
-            // Insert 50_001 rows sharing the same wallMillis so the size cap evicts one snapshot.
-            val rows = (0 until 50_001).map { i ->
+            // Evict 99 snapshots and two replayable events at the same timestamp.
+            val rows = (0 until 50_101).map { i ->
                 WakeRecord(
                     id = "intent-%05d".format(i),
                     boot = "boot",
                     elapsedNanos = i.toLong(),
                     wallMillis = batchWall,
-                    source = "INTENTS",
+                    source = if (i < 2) "statsd" else "INTENTS",
                     kind = "PendingIntentRegistration",
                     callerUid = 10123,
                     targetUid = 10123,
@@ -206,6 +207,16 @@ class WakeHistoryDaoTest {
             val oldestImported = db.detection().oldestImported()
             assertThat(oldestRecord).isEqualTo(batchWall)
             assertThat(oldestImported).isLessThan(oldestRecord)
+            db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM ImportedWakeId").use {
+                assertThat(it.moveToFirst()).isTrue()
+                assertThat(it.getInt(0)).isEqualTo(3)
+            }
+            assertThat(dao.markSeen(rows.take(2).map { ImportedWakeId(it.id, batchWall) })).containsExactly(-1L, -1L)
+            dao.importRecords(emptyList(), cutoff = 1_000L, recordLimit = 5_000)
+            db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM WakeRecord").use {
+                assertThat(it.moveToFirst()).isTrue()
+                assertThat(it.getInt(0)).isEqualTo(5_000)
+            }
         } finally {
             db.close()
         }
@@ -226,9 +237,10 @@ class WakeHistoryDaoTest {
             // Abort on any rewrite of the stable row, including INSERT OR REPLACE.
             sql.execSQL("CREATE TRIGGER no_reinsert BEFORE INSERT ON WakeRelation WHEN NEW.requestId = '1' BEGIN SELECT RAISE(ABORT, 'unchanged relation'); END")
             sql.execSQL("CREATE TRIGGER no_edge_reinsert BEFORE INSERT ON WakeContinuation WHEN NEW.outgoing = '700' BEGIN SELECT RAISE(ABORT, 'unchanged edge'); END")
-            dao.replaceRelations(ids, links, edges)
+            sql.execSQL("CREATE TRIGGER keep_key BEFORE INSERT ON WakeRelation WHEN NEW.requestId = '700' BEGIN SELECT RAISE(ABORT, 'replaced payload'); END")
+            assertThat(dao.replaceRelations(ids, links, edges)).isEqualTo(WakeRowCounts(702, 0, 0))
             val revised = links.dropLast(2) + links.last().copy(processId = "reassigned")
-            dao.replaceRelations(ids, revised, edges.take(1))
+            assertThat(dao.replaceRelations(ids, revised, edges.take(1))).isEqualTo(WakeRowCounts(699, 1, 2))
             assertThat(db.detection().relations()).containsExactlyElementsIn(revised)
             assertThat(db.detection().continuations()).containsExactly(untouched, edges.first())
         } finally {

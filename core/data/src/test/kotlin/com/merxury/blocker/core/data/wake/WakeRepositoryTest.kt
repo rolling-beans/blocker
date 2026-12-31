@@ -31,6 +31,8 @@ import com.merxury.blocker.core.privileged.wake.WakeProcStatsHold
 import com.merxury.blocker.core.privileged.wake.WakeProcStatsPeriod
 import com.merxury.blocker.core.privileged.wake.WakeResume
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
+import com.merxury.blocker.core.testing.repository.TestUserDataRepository
+import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.wake.WAKE_START_INFO
 import com.merxury.blocker.core.wake.WAKE_START_INFO_SOURCE
 import kotlinx.coroutines.flow.first
@@ -64,7 +66,8 @@ class WakeRepositoryTest {
     private val channel = FakePrivilegedChannel(ChannelState.Unavailable(UnavailableReason.NOT_CHECKED))
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val database = Room.inMemoryDatabaseBuilder(context, WakeHistoryDatabase::class.java).build()
-    private val repository = LocalWakeRepository(context, history, index, collector, detection, channel, database)
+    private val settings = TestUserDataRepository().apply { sendUserData(defaultUserData) }
+    private val repository = LocalWakeRepository(context, history, index, collector, detection, channel, database, settings, WakeWriteCounters())
 
     private val now = 1_795_335_233_000L
 
@@ -77,7 +80,7 @@ class WakeRepositoryTest {
     fun givenStoredWakeHistory_whenReadingDetectionEvidence_thenRecordsHoldsAndIdentitiesAreMapped() = runTest {
         val history = database.history()
         val detection = database.detection()
-        val local = LocalWakeRepository(context, history, index, collector, detection, channel, database)
+        val local = LocalWakeRepository(context, history, index, collector, detection, channel, database, settings, WakeWriteCounters())
         val record = WakeRecord(
             "start", "boot", 1L, now, "statsd", "ProcessStartTime", null, 10_123,
             null, "example.app", null, null, 3, null, "example.app", "{}",
@@ -146,7 +149,7 @@ class WakeRepositoryTest {
         assertThat(resumes).containsExactly(WakeResume(now - 60_000, "2026-11-22-05-13-53"))
         verify(detection).unseen(listOf("seen", "fresh"))
         val imported = argumentCaptor<List<WakeRecord>>()
-        verify(history).importStartInfo(imported.capture(), eq(listOf(WakeStartInfoSeen("fresh", now))), eq(now - WAKE_HISTORY_RETENTION_MILLIS))
+        verify(history).importStartInfo(imported.capture(), eq(listOf(WakeStartInfoSeen("fresh", now))), eq(now - WAKE_HISTORY_RETENTION_MILLIS), eq(50_000))
         val record = imported.firstValue.single()
         assertThat(record.kind).isEqualTo(WAKE_START_INFO)
         assertThat(record.source).isEqualTo(WAKE_START_INFO_SOURCE)
@@ -176,7 +179,7 @@ class WakeRepositoryTest {
         assertThat(resumes).containsExactly(WakeResume(null, null))
         assertThat(result.boot).isEqualTo("7")
         verify(history, times(2)).status(argThat { source == EVIDENCE_STATUS && status == "no such table" })
-        verify(history, never()).importStartInfo(any(), any(), any())
+        verify(history, never()).importStartInfo(any(), any(), any(), any())
         verify(detection, never()).replacePeriod(any(), any(), any())
     }
 
@@ -199,7 +202,7 @@ class WakeRepositoryTest {
         val preferences = context.getSharedPreferences("wake_protection", Context.MODE_PRIVATE)
         check(preferences.edit().putBoolean("previous_root_grant", true).putLong("last_diagnostic", 42).putBoolean("rules_pending", false).commit())
 
-        val upgraded = LocalWakeRepository(context, history, index, collector, detection, channel, database)
+        val upgraded = LocalWakeRepository(context, history, index, collector, detection, channel, database, settings, WakeWriteCounters())
 
         assertThat(preferences.contains("previous_root_grant")).isFalse()
         assertThat(upgraded.lastDiagnostic).isEqualTo(42)

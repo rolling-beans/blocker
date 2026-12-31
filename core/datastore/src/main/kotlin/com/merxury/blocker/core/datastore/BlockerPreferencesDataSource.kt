@@ -153,6 +153,8 @@ class BlockerPreferencesDataSource @Inject constructor(
                 },
                 intervalMinutes = it.wakeIntervalMinutes.takeIf { minutes -> minutes in WakeCollection.intervals }
                     ?: WakeCollection.DEFAULT_INTERVAL,
+                recordLimit = it.wakeRecordLimit.takeIf { count -> count in WakeCollection.recordLimits }
+                    ?: WakeCollection.DEFAULT_RECORD_LIMIT,
             ),
         )
     }
@@ -347,6 +349,7 @@ class BlockerPreferencesDataSource @Inject constructor(
                     WakeCollectionMode.OFF -> WakeCollectionModeProto.WAKE_COLLECTION_OFF
                 }
                 wakeIntervalMinutes = settings.intervalMinutes
+                wakeRecordLimit = settings.recordLimit
             }
         }
     }

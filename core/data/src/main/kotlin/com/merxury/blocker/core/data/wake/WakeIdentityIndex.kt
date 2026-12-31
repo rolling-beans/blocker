@@ -42,6 +42,14 @@ class WakeIdentityIndex @Inject constructor(
         val flags = packageSigningFlags
         val result = mutableListOf<WakeIdentity>()
         val pending = ArrayList<WakeIdentity>(20)
+        val touches = mutableListOf<WakeIdentity>()
+
+        fun touch(known: WakeIdentity) {
+            val current = known.copy(components = "", lastSeen = now)
+            result += current
+            touches += current
+        }
+
         suspend fun record(identity: WakeIdentity) {
             // Keep installed identities cheap to correlate, and checkpoint a large first scan.
             result.add(identity.copy(components = ""))
@@ -57,7 +65,7 @@ class WakeIdentityIndex @Inject constructor(
             val revision = summary.packageRevision
             val previous = known[Triple(uid, summary.packageName, revision)]
             if (previous != null) {
-                record(previous.copy(lastSeen = now))
+                touch(previous)
                 continue
             }
             val info = try {
@@ -84,7 +92,7 @@ class WakeIdentityIndex @Inject constructor(
             val revision = "profile/${other.version}/${other.apkPath}"
             val prior = known[Triple(other.uid, other.packageName, revision)]
             if (prior != null && prior.signatures.isNotEmpty()) {
-                record(prior.copy(lastSeen = now))
+                touch(prior)
                 continue
             }
             val archive = packageArchive(other, flags)
@@ -102,6 +110,9 @@ class WakeIdentityIndex @Inject constructor(
             )
         }
         if (pending.isNotEmpty()) dao.index(pending.map { it.asEntity() })
+        // All unchanged identities update only lastSeen. Let SQLite dirty each page once
+        // per scan instead of committing it again for every batch of twenty installed apps.
+        if (touches.isNotEmpty()) dao.index(touches.map { it.asEntity() })
         return result
     }
 

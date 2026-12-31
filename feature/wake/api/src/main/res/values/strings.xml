@@ -237,4 +237,7 @@
     <string name="feature_wake_api_collection_schedule">Check interval is %1$s. Android may delay the next check.</string>
     <string name="feature_wake_api_collection_minutes">%1$d min</string>
     <string name="feature_wake_api_collection_hours">%1$d h</string>
+    <string name="feature_wake_api_collection_limit">Event limit</string>
+    <string name="feature_wake_api_collection_trim">On the next check, only the newest %1$d events will be kept. Older events will be permanently deleted. This may affect detection. Reduce the limit?</string>
+    <string name="feature_wake_api_collection_rows">Links and daily results since process start · %1$d unchanged, %2$d written, %3$d removed. Counts are kept in RAM.</string>
 </resources>

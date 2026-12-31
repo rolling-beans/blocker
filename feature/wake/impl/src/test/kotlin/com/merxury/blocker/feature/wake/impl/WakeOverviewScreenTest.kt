@@ -19,6 +19,7 @@ import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.preference.WakeCollection
 import com.merxury.blocker.core.model.preference.WakeCollectionMode
+import com.merxury.blocker.core.model.wake.WakeRowCounts
 import com.merxury.blocker.feature.wake.api.R.plurals
 import com.merxury.blocker.feature.wake.api.R.string
 import dagger.hilt.android.testing.HiltTestApplication
@@ -193,5 +194,20 @@ class WakeOverviewScreenTest {
         compose.onNodeWithText(resources.getString(string.feature_wake_api_collection_manual)).performClick()
         compose.onNodeWithText(resources.getString(string.feature_wake_api_cancel)).performClick()
         compose.runOnIdle { assertThat(settings.value.mode).isEqualTo(WakeCollectionMode.OFF) }
+    }
+    @Test
+    fun givenLowerLimit_whenCancellingConfirmation_thenNothingIsSaved() {
+        val saved = mutableListOf<WakeCollection>()
+        compose.setContent {
+            BlockerTheme {
+                WakeCollectionDialog(WakeCollection(), WakeRowCounts(), { saved += it }, {})
+            }
+        }
+        val resources = compose.activity.resources
+        compose.onNodeWithText("5000").performClick()
+        compose.onNodeWithText(resources.getString(android.R.string.ok)).performClick()
+        compose.onNodeWithText(resources.getString(string.feature_wake_api_collection_trim, 5_000)).assertExists()
+        compose.onNodeWithText(resources.getString(android.R.string.cancel)).performClick()
+        compose.runOnIdle { assertThat(saved).isEmpty() }
     }
 }

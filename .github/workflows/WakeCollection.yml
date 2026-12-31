@@ -34,12 +34,15 @@ jobs:
         run: |
           mkdir -p ~/.gradle
           cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+      - name: Compare SQLite writes on a synthetic fixture
+        run: python3 tools/benchmark_wake_writes.py
       - name: Compile the debug APK and run wake tests
         run: |
-          ./gradlew --continue --console=plain -Proborazzi.test.verify=false \
+          ./gradlew --continue --console=plain -Proborazzi.test.verify=false -Proborazzi.test.record=true \
             :app-compose:assembleDebug \
             :core:datastore:testDebugUnitTest --tests '*BlockerPreferencesDataSourceTest' \
             :core:database:testDebugUnitTest --tests '*.wake.*' \
+            :core:data:testDebugUnitTest --tests '*WakeRepositoryTest' \
             :core:domain:testDebugUnitTest --tests '*.wake.*' \
             :sync:work:testDebugUnitTest --tests '*Wake*Test' \
             :feature:wake:impl:testDebugUnitTest --tests '*WakeOverview*Test'
@@ -69,13 +72,15 @@ jobs:
         with:
           name: Blocker-wake-debug
           path: app-compose/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 10
-      - name: Check formatting and render the overview
-        if: success()
+      - name: Check formatting of changed modules
+        if: always()
         run: |
-          ./gradlew --no-configuration-cache spotlessCheck --continue
-          ./gradlew :feature:wake:impl:recordRoborazziDebug --tests '*WakeOverviewScreenScreenshotTest'
+          ./gradlew --no-configuration-cache --continue --console=plain \
+            :core:model:spotlessCheck :core:data:spotlessCheck :core:database:spotlessCheck \
+            :core:datastore:spotlessCheck :core:domain:spotlessCheck :sync:work:spotlessCheck \
+            :feature:wake:impl:spotlessCheck
       - name: Save verification reports
         if: always()
         uses: actions/upload-artifact@v7

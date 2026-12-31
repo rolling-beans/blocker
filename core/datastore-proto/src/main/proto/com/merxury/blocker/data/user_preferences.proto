@@ -53,6 +53,7 @@ message UserPreferences {
     bool auto_block_enabled = 21;
     WakeCollectionModeProto wake_collection_mode = 22;
     int32 wake_interval_minutes = 23;
+    int32 wake_record_limit = 24;
 }
 
 enum WakeCollectionModeProto {

@@ -19,7 +19,9 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.merxury.blocker.core.model.component.UIDS_PER_USER
+import com.merxury.blocker.core.model.preference.WakeCollection
 import com.merxury.blocker.core.model.wake.SYSTEM_WAKE_EVENTS
+import com.merxury.blocker.core.model.wake.WakeRowCounts
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -114,7 +116,6 @@ data class WakePathSummary(
     val latest: Long,
 )
 
-private const val MAX_WAKE_RECORDS = 50_000
 private val PERIODIC_SNAPSHOT_SOURCES = setOf("SERVICES", "PROVIDERS", "PROCESSES", "ALARMS", "INTENTS")
 
 @Dao
@@ -138,7 +139,8 @@ abstract class WakeHistoryDao {
     abstract suspend fun expireTotals(day: Long)
 
     @Transaction
-    open suspend fun importRecords(records: List<WakeRecord>, cutoff: Long) {
+    open suspend fun importRecords(records: List<WakeRecord>, cutoff: Long, recordLimit: Int = WakeCollection.DEFAULT_RECORD_LIMIT) {
+        require(recordLimit in WakeCollection.recordLimits)
         val eligible = records.filter { it.wallMillis >= cutoff }
         val (snapshots, events) = eligible.partition { it.source in PERIODIC_SNAPSHOT_SOURCES }
         for (chunk in events.chunked(500)) {
@@ -166,8 +168,8 @@ abstract class WakeHistoryDao {
         expireTotals(cutoff / 86_400_000 - 365)
         expire(cutoff)
         deduplicateHeldConnections()
-        recordTrimmed(cutoff)
-        trim()
+        recordTrimmed(cutoff, PERIODIC_SNAPSHOT_SOURCES.toList(), recordLimit)
+        trim(recordLimit)
         pruneRelations()
         pruneContinuations()
         pruneIdentities(cutoff)
@@ -178,8 +180,13 @@ abstract class WakeHistoryDao {
 
     /** Start-info records count as seen only together with their import. */
     @Transaction
-    open suspend fun importStartInfo(records: List<WakeRecord>, seen: List<WakeStartInfoSeen>, cutoff: Long) {
-        importRecords(records, cutoff)
+    open suspend fun importStartInfo(
+        records: List<WakeRecord>,
+        seen: List<WakeStartInfoSeen>,
+        cutoff: Long,
+        recordLimit: Int = WakeCollection.DEFAULT_RECORD_LIMIT,
+    ) {
+        importRecords(records, cutoff, recordLimit)
         markStartInfoSeen(seen)
     }
 
@@ -210,22 +217,25 @@ abstract class WakeHistoryDao {
     abstract suspend fun deduplicateHeldConnections()
 
     /**
-     * Records a watermark strictly older than the oldest surviving row whenever the size cap
-     * evicts rows—including periodic snapshots omitted from ImportedWakeId—so WakeDetection.window()
-     * reliably detects size-based trimming even when cutting inside a same-millisecond batch.
+     * Preserve every replayable event ID, but only one eviction marker per timestamp for
+     * periodic snapshots. Snapshots bypass markSeen and only contribute their time to MIN.
+     * Group after the limit, so both a partially evicted batch and the cutoff behave as before.
      */
     @Query(
         """
         INSERT OR REPLACE INTO ImportedWakeId(id, observedAt)
-        SELECT id, CASE WHEN wallMillis > :cutoff THEN wallMillis - 1 ELSE wallMillis END
-        FROM WakeRecord
-        ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET $MAX_WAKE_RECORDS
+        SELECT MIN(id), CASE WHEN wallMillis > :cutoff THEN wallMillis - 1 ELSE wallMillis END
+        FROM (
+          SELECT id, wallMillis, source FROM WakeRecord
+          ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET :recordLimit
+        )
+        GROUP BY wallMillis, CASE WHEN source IN (:snapshots) THEN '' ELSE id END
         """,
     )
-    abstract suspend fun recordTrimmed(cutoff: Long)
+    abstract suspend fun recordTrimmed(cutoff: Long, snapshots: List<String>, recordLimit: Int)
 
-    @Query("DELETE FROM WakeRecord WHERE id IN (SELECT id FROM WakeRecord ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET $MAX_WAKE_RECORDS)")
-    abstract suspend fun trim()
+    @Query("DELETE FROM WakeRecord WHERE id IN (SELECT id FROM WakeRecord ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET :recordLimit)")
+    abstract suspend fun trim(recordLimit: Int)
 
     @Query("DELETE FROM WakeRelation WHERE requestId NOT IN (SELECT id FROM WakeRecord) OR processId NOT IN (SELECT id FROM WakeRecord)")
     abstract suspend fun pruneRelations()
@@ -280,18 +290,24 @@ abstract class WakeHistoryDao {
     @Query("SELECT * FROM WakeRelation WHERE requestId IN (:ids)")
     abstract suspend fun relationsFor(ids: List<String>): List<WakeRelation>
 
+    // Updating only the payload preserves the rowid and avoids rewriting the primary-key index.
+    @Query("UPDATE WakeRelation SET processId = :processId, evidence = :evidence WHERE requestId = :requestId")
+    abstract suspend fun updateRelation(requestId: String, processId: String, evidence: String)
+
     @Delete
     abstract suspend fun deleteRelations(rows: List<WakeRelation>)
 
     @Transaction
-    open suspend fun replaceRelations(ids: List<String>, relations: List<WakeRelation>, continuations: List<WakeContinuation>) {
+    open suspend fun replaceRelations(ids: List<String>, relations: List<WakeRelation>, continuations: List<WakeContinuation>): WakeRowCounts {
         // Both endpoints can invalidate a continuation. Read all chunks before changing any rows:
         // the same edge may be returned by two chunks. Older SQLite accepts 999 variables.
         val chunks = ids.chunked(499)
         val oldRelations = chunks.flatMap { relationsFor(it) }
         val oldContinuations = chunks.flatMap { continuationsFor(it) }
-        applyWakeChanges(oldRelations, relations, WakeRelation::requestId, ::deleteRelations, ::putRelations)
-        applyWakeChanges(oldContinuations, continuations, WakeContinuation::outgoing, ::deleteContinuations, ::putContinuations)
+        val links = applyWakeChanges(oldRelations, relations, WakeRelation::requestId, ::deleteRelations, ::putRelations) {
+            updateRelation(it.requestId, it.processId, it.evidence)
+        }
+        return links + applyWakeChanges(oldContinuations, continuations, WakeContinuation::outgoing, ::deleteContinuations, ::putContinuations)
     }
 
     @Query(

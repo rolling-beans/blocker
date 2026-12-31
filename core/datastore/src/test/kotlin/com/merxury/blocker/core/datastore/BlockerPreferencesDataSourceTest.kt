@@ -201,7 +201,7 @@ class BlockerPreferencesDataSourceTest {
         val first = BlockerPreferencesDataSource(store)
         first.setAutoBlockEnabled(true)
         for (mode in WakeCollectionMode.entries) {
-            val settings = WakeCollection(mode, 360)
+            val settings = WakeCollection(mode, 360, 10_000)
             first.setWakeCollection(settings)
             val read = BlockerPreferencesDataSource(store).userData.first()
             assertEquals(settings, read.wakeCollection)

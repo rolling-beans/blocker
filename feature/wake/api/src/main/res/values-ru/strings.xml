@@ -291,4 +291,7 @@
     <string name="feature_wake_api_collection_schedule">Интервал проверок — %1$s. Android может отложить следующую проверку.</string>
     <string name="feature_wake_api_collection_minutes">%1$d мин</string>
     <string name="feature_wake_api_collection_hours">%1$d ч</string>
+    <string name="feature_wake_api_collection_limit">Лимит событий</string>
+    <string name="feature_wake_api_collection_trim">При следующей проверке останутся только последние %1$d событий. Более старые события будут удалены без возможности восстановления. Это может повлиять на анализ. Уменьшить лимит?</string>
+    <string name="feature_wake_api_collection_rows">Связи и суточные итоги за время работы процесса. Без изменений — %1$d, записано строк — %2$d, удалено — %3$d. Счётчики хранятся в RAM.</string>
 </resources>

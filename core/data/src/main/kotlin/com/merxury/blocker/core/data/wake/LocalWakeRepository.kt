@@ -8,6 +8,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.room.withTransaction
 import com.merxury.blocker.core.data.device.hexDigest
+import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.database.wake.WakeDetectionDao
 import com.merxury.blocker.core.database.wake.WakeHistoryDao
 import com.merxury.blocker.core.database.wake.WakeHistoryDatabase
@@ -41,6 +42,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -73,6 +75,8 @@ internal class LocalWakeRepository @Inject constructor(
     private val detection: WakeDetectionDao,
     private val channel: PrivilegedChannel,
     private val database: WakeHistoryDatabase,
+    private val settings: UserDataRepository,
+    private val counters: WakeWriteCounters,
 ) : WakeRepository {
     private val preferences = context.getSharedPreferences("wake_protection", Context.MODE_PRIVATE).apply {
         // Read access comes from the privileged channel now; drop the old root checker's flag once.
@@ -99,11 +103,14 @@ internal class LocalWakeRepository @Inject constructor(
 
     override suspend fun attributionRecords(boot: String) = (history.attributionWindow(boot, 0) + history.scheduledWork(boot, 0)).map { it.asModel() }
 
-    override suspend fun saveAttribution(records: List<WakeRecord>, relations: List<WakeRelation>, continuations: List<WakeContinuation>) = history.replaceRelations(
-        records.map { it.id },
-        relations.map { it.asEntity() },
-        continuations.map { it.asEntity() },
-    )
+    override suspend fun saveAttribution(records: List<WakeRecord>, relations: List<WakeRelation>, continuations: List<WakeContinuation>) {
+        val changes = history.replaceRelations(
+            records.map { it.id },
+            relations.map { it.asEntity() },
+            continuations.map { it.asEntity() },
+        )
+        counters.record(changes)
+    }
 
     override suspend fun observedComponents(since: Long) = history.componentRequests(since).map { it.asModel() }
     override suspend fun resetFirewall(target: String?) = history.resetFirewall(target, System.currentTimeMillis())
@@ -135,13 +142,16 @@ internal class LocalWakeRepository @Inject constructor(
         )
     }
 
-    override suspend fun saveDetection(from: Long, through: Long, findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay>, firstKeptDay: Long) = detection.replaceDetection(
-        from,
-        through,
-        findings.map { it.asEntity() },
-        verdicts.map { it.asEntity() },
-        firstKeptDay,
-    )
+    override suspend fun saveDetection(from: Long, through: Long, findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay>, firstKeptDay: Long) {
+        val changes = detection.replaceDetection(
+            from,
+            through,
+            findings.map { it.asEntity() },
+            verdicts.map { it.asEntity() },
+            firstKeptDay,
+        )
+        counters.record(changes)
+    }
 
     override fun hasFindings(): Flow<Boolean> = detection.hasFindings().distinctUntilChanged()
 
@@ -179,6 +189,7 @@ internal class LocalWakeRepository @Inject constructor(
     /** Collects and stores evidence read as [identity]; sources that cannot be read record why and the rest is stored. */
     override suspend fun collect(diagnostic: Boolean, identity: PrivilegedIdentity): WakeImport {
         // Detection evidence never decides whether collection or enforcement runs.
+        val recordLimit = settings.userData.first().wakeCollection.recordLimit
         val capture = collector.capture(diagnostic, identity) { boot ->
             evidence(System.currentTimeMillis()) { WakeResume(detection.latestEvent(boot), detection.latestPeriod()) } ?: WakeResume(null, null)
         }
@@ -194,9 +205,9 @@ internal class LocalWakeRepository @Inject constructor(
         reportStatus(WakeSourceStatus("profile scope", capture.wallMillis, profileScope))
         reportStatus(WakeSourceStatus("package index", capture.wallMillis, "indexing ${local.size} packages"))
         val (startInfo, batches) = capture.batches.partition { it.source == WAKE_START_INFO_SOURCE }
-        importBatches(batches, capture, labels)
+        importBatches(batches, capture, labels, recordLimit)
         val saved = evidence(capture.wallMillis) {
-            for (batch in startInfo) importStartInfo(batch, capture, labels)
+            for (batch in startInfo) importStartInfo(batch, capture, labels, recordLimit)
             for (period in capture.procstats) savePeriod(period, capture.wallMillis)
             capture.exemptions?.let { saveExemptions(it, capture.wallMillis) }
             detection.expireEvidence(retentionStart(capture.wallMillis))
@@ -208,7 +219,7 @@ internal class LocalWakeRepository @Inject constructor(
             try {
                 val tail = collector.drain(capture.boot, identity)
                 val finish = capture.copy(nowElapsed = android.os.SystemClock.elapsedRealtimeNanos(), wallMillis = System.currentTimeMillis())
-                importBatches(listOf(tail), finish, labels)
+                importBatches(listOf(tail), finish, labels, recordLimit)
                 reportStatus(WakeSourceStatus("statsd buffer", finish.wallMillis, "OK"))
                 preferences.edit { putLong("last_drain", finish.wallMillis) }
             } catch (e: Exception) {
@@ -236,11 +247,11 @@ internal class LocalWakeRepository @Inject constructor(
     }
 
     /** Imports start-info records of this boot not imported before, and marks them seen in the same transaction. */
-    private suspend fun importStartInfo(batch: WakeBatch, capture: WakeCapture, byUid: Map<Int, List<WakePackageLabel>>) {
+    private suspend fun importStartInfo(batch: WakeBatch, capture: WakeCapture, byUid: Map<Int, List<WakePackageLabel>>, recordLimit: Int) {
         val fresh = detection.unseen(batch.observations.mapNotNull { it.attributes["signature"] })
         val accepted = batch.observations.filter { it.attributes["signature"] in fresh }
         val records = records(batch.copy(observations = accepted.map { it.copy(attributes = it.attributes - "signature") }), capture, byUid)
-        history.importStartInfo(records.map { it.asEntity() }, fresh.map { WakeStartInfoSeen(it, capture.wallMillis) }, capture.wallMillis - WAKE_HISTORY_RETENTION_MILLIS)
+        history.importStartInfo(records.map { it.asEntity() }, fresh.map { WakeStartInfoSeen(it, capture.wallMillis) }, capture.wallMillis - WAKE_HISTORY_RETENTION_MILLIS, recordLimit)
     }
 
     private suspend fun savePeriod(period: WakeProcStatsPeriod, now: Long) = detection.replacePeriod(
@@ -265,8 +276,8 @@ internal class LocalWakeRepository @Inject constructor(
         )
     }
 
-    private suspend fun importBatches(batches: List<WakeBatch>, capture: WakeCapture, byUid: Map<Int, List<WakePackageLabel>>) {
-        history.importRecords(batches.flatMap { records(it, capture, byUid) }.map { it.asEntity() }, capture.wallMillis - WAKE_HISTORY_RETENTION_MILLIS)
+    private suspend fun importBatches(batches: List<WakeBatch>, capture: WakeCapture, byUid: Map<Int, List<WakePackageLabel>>, recordLimit: Int) {
+        history.importRecords(batches.flatMap { records(it, capture, byUid) }.map { it.asEntity() }, capture.wallMillis - WAKE_HISTORY_RETENTION_MILLIS, recordLimit)
     }
 
     /** Converts one batch into records and reports the state of its source. */

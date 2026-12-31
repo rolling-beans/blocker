@@ -13,6 +13,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
 import com.merxury.blocker.core.model.wake.SYSTEM_WAKE_EVENTS
+import com.merxury.blocker.core.model.wake.WakeRowCounts
 import kotlinx.coroutines.flow.Flow
 
 /** A procstats period. Its rows always hold the latest read of that period, never a sum of reads. */
@@ -286,15 +287,15 @@ abstract class WakeDetectionDao {
 
     /** Recomputed days replace their previous rows. Days before [firstKeptDay] expire. */
     @Transaction
-    open suspend fun replaceDetection(from: Long, through: Long, findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay>, firstKeptDay: Long) {
-        applyWakeChanges(
+    open suspend fun replaceDetection(from: Long, through: Long, findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay>, firstKeptDay: Long): WakeRowCounts {
+        val findingRows = applyWakeChanges(
             findingsBetween(from, through),
             findings.filter { it.day in from..through },
             WakeFindingDay::id,
             ::deleteFindings,
             ::putFindings,
         )
-        applyWakeChanges(
+        val verdictRows = applyWakeChanges(
             verdictsBetween(from, through),
             verdicts.filter { it.day in from..through },
             { it.day to it.target },
@@ -303,6 +304,7 @@ abstract class WakeDetectionDao {
         )
         expireFindings(firstKeptDay)
         expireVerdicts(firstKeptDay)
+        return findingRows + verdictRows
     }
 
     @Query("SELECT EXISTS(SELECT 1 FROM WakeFinding)")

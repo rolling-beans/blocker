@@ -11,6 +11,7 @@ import com.merxury.blocker.core.data.wake.UserWakeFirewall
 import com.merxury.blocker.core.data.wake.WakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeComponentOwnership
 import com.merxury.blocker.core.data.wake.WakeImport
+import com.merxury.blocker.core.data.wake.WakeProtectionRepository
 import com.merxury.blocker.core.data.wake.WakeRepository
 import com.merxury.blocker.core.data.wake.WakeRuleLock
 import com.merxury.blocker.core.data.wake.WakeWrites
@@ -550,8 +551,13 @@ class WakeProtectionManagerTest {
     @Test
     fun givenCollectionPaused_whenReconciling_thenSyncUserRulesWithoutReadingHistory() = runTest {
         authorizedWith()
-        assertThat(manager.reconcile { false }).isTrue()
-        verify(userFirewall).sync()
+        val controller = mock<WakeProtectionRepository>()
+        whenever(controller.writeAccess()).thenReturn(WakeWrites.Enforce)
+        val paused = WakeProtectionManager(repository, controller, lock, StandardTestDispatcher(testScheduler))
+        assertThat(paused.reconcile { false }).isTrue()
+        verify(controller).revokeStaleFirewallRules(WakeWrites.Enforce)
+        verify(controller).syncUserFirewallRules(WakeWrites.Enforce)
+        verify(controller, never()).applyReviewedPaths(any(), any(), any())
         verify(repository, never()).collect(any(), any())
         verify(repository, never()).attributionRecords(any())
         verify(repository, never()).detectionEvidence(any(), any())

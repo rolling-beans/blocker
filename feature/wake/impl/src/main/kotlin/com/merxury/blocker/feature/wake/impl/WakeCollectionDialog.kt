@@ -30,54 +30,50 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerFilterChip
 import com.merxury.blocker.core.designsystem.component.BlockerTextButton
+import com.merxury.blocker.core.designsystem.component.BlockerWarningAlertDialog
 import com.merxury.blocker.core.model.preference.WakeCollection
 import com.merxury.blocker.core.model.preference.WakeCollectionMode
+import com.merxury.blocker.core.model.wake.WakeRowCounts
 import com.merxury.blocker.feature.wake.api.R.string
 
 @Composable
 internal fun WakeCollectionDialog(
     saved: WakeCollection,
+    rowCounts: WakeRowCounts,
     onSave: (WakeCollection) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var mode by rememberSaveable(saved) { mutableStateOf(saved.mode) }
     var minutes by rememberSaveable(saved) { mutableIntStateOf(saved.intervalMinutes) }
+    var limit by rememberSaveable(saved) { mutableIntStateOf(saved.recordLimit) }
+    var confirmTrim by rememberSaveable(saved) { mutableStateOf(false) }
+    val edited = WakeCollection(mode, minutes, limit)
+    if (confirmTrim) {
+        BlockerWarningAlertDialog(
+            title = stringResource(string.feature_wake_api_collection_limit),
+            text = stringResource(string.feature_wake_api_collection_trim, limit),
+            onDismissRequest = { confirmTrim = false },
+            onConfirmRequest = {
+                onSave(edited)
+                onDismiss()
+            },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(string.feature_wake_api_collection)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.selectableGroup()) {
-                    WakeCollectionMode.entries.forEach { option ->
-                        val label = when (option) {
-                            WakeCollectionMode.AUTOMATIC -> string.feature_wake_api_collection_auto
-                            WakeCollectionMode.MANUAL -> string.feature_wake_api_collection_manual
-                            WakeCollectionMode.OFF -> string.feature_wake_api_collection_off
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .selectable(selected = option == mode, role = Role.RadioButton, onClick = { mode = option }),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            RadioButton(selected = mode == option, onClick = null)
-                            Text(stringResource(label))
-                        }
+                ModeOptions(mode) { mode = it }
+                if (mode == WakeCollectionMode.AUTOMATIC) {
+                    NumberOptions(stringResource(string.feature_wake_api_collection_period), WakeCollection.intervals, minutes, { minutes = it }) {
+                        wakeIntervalLabel(it)
                     }
                 }
-                if (mode == WakeCollectionMode.AUTOMATIC) {
-                    Text(stringResource(string.feature_wake_api_collection_period), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WakeCollection.intervals.forEach { interval ->
-                            BlockerFilterChip(
-                                selected = minutes == interval,
-                                onSelectedChange = { minutes = interval },
-                            ) {
-                                Text(wakeIntervalLabel(interval))
-                            }
-                        }
+                if (mode != WakeCollectionMode.OFF) {
+                    NumberOptions(stringResource(string.feature_wake_api_collection_limit), WakeCollection.recordLimits, limit, { limit = it }) {
+                        it.toString()
                     }
                 }
                 val explanation = when (mode) {
@@ -89,19 +85,72 @@ internal fun WakeCollectionDialog(
                 if (mode != WakeCollectionMode.AUTOMATIC) {
                     Text(stringResource(string.feature_wake_api_collection_rules), style = MaterialTheme.typography.bodyMedium)
                 }
+                Text(
+                    text = stringResource(string.feature_wake_api_collection_rows, rowCounts.unchanged, rowCounts.written, rowCounts.removed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {
             BlockerTextButton(onClick = {
-                val edited = WakeCollection(mode, minutes)
-                if (edited != saved) onSave(edited)
-                onDismiss()
+                if (limit < saved.recordLimit) {
+                    confirmTrim = true
+                } else {
+                    if (edited != saved) onSave(edited)
+                    onDismiss()
+                }
             }) { Text(stringResource(android.R.string.ok)) }
         },
         dismissButton = {
             BlockerTextButton(onClick = onDismiss) { Text(stringResource(string.feature_wake_api_cancel)) }
         },
     )
+}
+
+@Composable
+private fun ModeOptions(mode: WakeCollectionMode, onMode: (WakeCollectionMode) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        WakeCollectionMode.entries.forEach { option ->
+            val label = when (option) {
+                WakeCollectionMode.AUTOMATIC -> string.feature_wake_api_collection_auto
+                WakeCollectionMode.MANUAL -> string.feature_wake_api_collection_manual
+                WakeCollectionMode.OFF -> string.feature_wake_api_collection_off
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .selectable(selected = option == mode, role = Role.RadioButton, onClick = { onMode(option) }),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RadioButton(selected = mode == option, onClick = null)
+                Text(stringResource(label))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumberOptions(
+    heading: String,
+    options: List<Int>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    label: @Composable (Int) -> String,
+) {
+    Text(heading, style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option ->
+            BlockerFilterChip(
+                selected = selected == option,
+                onSelectedChange = { onSelect(option) },
+            ) {
+                Text(label(option))
+            }
+        }
+    }
 }
 
 @Composable

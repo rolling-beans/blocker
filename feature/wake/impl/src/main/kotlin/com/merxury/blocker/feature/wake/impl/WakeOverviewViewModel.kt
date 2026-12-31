@@ -12,6 +12,7 @@ import com.merxury.blocker.core.data.wake.AutomaticWakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeRunRequester
 import com.merxury.blocker.core.data.wake.WakeTrustedAppRepository
+import com.merxury.blocker.core.data.wake.WakeWriteCounters
 import com.merxury.blocker.core.domain.wake.ObserveWakeAvailabilityUseCase
 import com.merxury.blocker.core.domain.wake.ObserveWakeOverviewUseCase
 import com.merxury.blocker.core.domain.wake.RequestWakeCheckUseCase
@@ -50,11 +51,13 @@ internal class WakeOverviewViewModel @Inject constructor(
     runs: WakeRunRequester,
     private val requestCheck: RequestWakeCheckUseCase,
     private val channel: PrivilegedChannel,
+    counters: WakeWriteCounters,
 ) : ViewModel() {
 
     private val grantFailures = Channel<Unit>(Channel.CONFLATED)
     val accessGrantFailures = grantFailures.receiveAsFlow()
 
+    val rowCounts = counters.counts
     val collection = userData.userData.map { it.wakeCollection }.distinctUntilChanged()
     private val saveFailures = Channel<Unit>(Channel.CONFLATED)
     val collectionSaveFailures = saveFailures.receiveAsFlow()

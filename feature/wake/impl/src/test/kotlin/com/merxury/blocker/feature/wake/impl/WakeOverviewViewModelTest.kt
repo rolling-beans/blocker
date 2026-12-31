@@ -8,6 +8,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.wake.WakeAuthorizationRepository
 import com.merxury.blocker.core.data.wake.WakeRepository
+import com.merxury.blocker.core.data.wake.WakeWriteCounters
 import com.merxury.blocker.core.domain.wake.ObserveWakeAvailabilityUseCase
 import com.merxury.blocker.core.domain.wake.ObserveWakeOverviewUseCase
 import com.merxury.blocker.core.domain.wake.RequestWakeCheckUseCase
@@ -80,6 +81,7 @@ class WakeOverviewViewModelTest {
             runs,
             RequestWakeCheckUseCase(availability, runs),
             channel,
+            WakeWriteCounters(),
         )
     }
 
