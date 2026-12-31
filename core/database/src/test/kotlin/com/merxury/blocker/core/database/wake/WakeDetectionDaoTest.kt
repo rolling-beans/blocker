@@ -210,6 +210,7 @@ class WakeDetectionDaoTest {
     private fun finding(day: Long, id: String = "f$day", target: String = "pkg", actor: String? = null) = WakeFindingDay(id, day, target, "UNKNOWN|${actor.orEmpty()}|$target|", "UNKNOWN", null, actor, null, null, null, "NONE", "DIRECT", null, 0, 1, 0, 0, day, 0)
 
     private fun verdict(day: Long) = WakeVerdictDay(day, "pkg", "NORMAL", 1, 1, 0, 0, 0, 0, 0, 0)
+
     @Test
     fun givenUnchangedDays_whenRefreshingOneDay_thenOnlyChangedRowsAreReplaced() = runTest {
         val stable = finding(1)

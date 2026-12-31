@@ -140,14 +140,16 @@ private fun NumberOptions(
     onSelect: (Int) -> Unit,
     label: @Composable (Int) -> String,
 ) {
-    Text(heading, style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
-            BlockerFilterChip(
-                selected = selected == option,
-                onSelectedChange = { onSelect(option) },
-            ) {
-                Text(label(option))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(heading, style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                BlockerFilterChip(
+                    selected = selected == option,
+                    onSelectedChange = { onSelect(option) },
+                ) {
+                    Text(label(option))
+                }
             }
         }
     }

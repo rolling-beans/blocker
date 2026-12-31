@@ -261,6 +261,7 @@ class WakeOverviewViewModelTest {
             assertThat(hiddenWithManaged.keepAlive.map { it.packageName }).containsExactly("system.app")
         }
     }
+
     @Test
     fun givenSavedManualInterval_whenTurningCollectionOff_thenPreferenceSurvivesAndCheckDoesNothing() = runTest {
         val paused = WakeCollection(WakeCollectionMode.OFF, 180)

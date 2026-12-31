@@ -221,6 +221,7 @@ class WakeHistoryDaoTest {
             db.close()
         }
     }
+
     @Test
     fun givenStableRelations_whenAnEdgeChangesAcrossChunks_thenOnlyTheDeltaIsWritten() = runTest {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java)

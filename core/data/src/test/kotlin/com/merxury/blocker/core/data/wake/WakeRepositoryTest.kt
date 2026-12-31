@@ -317,7 +317,8 @@ class WakeRepositoryTest {
                     this[0].attributes.contains("\"is_allow_while_idle\":\"1\"") &&
                     this[1].attributes.contains("\"is_alarm_clock\":\"1\"")
             },
-            any(),
+            eq(now - WAKE_HISTORY_RETENTION_MILLIS),
+            eq(50_000),
         )
         verify(history).status(WakeSourceStatus("ServiceStateChanged", now, "report samples: 1"))
         verify(history).status(WakeSourceStatus("AlarmScheduled", now, "report samples: 3"))

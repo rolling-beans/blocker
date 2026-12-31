@@ -286,6 +286,7 @@ class WakeWorkTest {
         assertThat(updates).hasSize(2)
         assertThat(work.getWorkInfosForUniqueWork("wake-history-update").get()).hasSize(1)
     }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenPeriodicWork_whenChangingPolicy_thenOnlyAutomaticKeepsOneConfiguredPeriod() = runTest {

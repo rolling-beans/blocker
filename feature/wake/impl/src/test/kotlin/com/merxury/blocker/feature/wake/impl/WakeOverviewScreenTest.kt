@@ -5,6 +5,7 @@ package com.merxury.blocker.feature.wake.impl
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.google.common.truth.Truth.assertThat
@@ -163,6 +165,7 @@ class WakeOverviewScreenTest {
         checking = false,
         dormantApps = listOf(WakeAppIdentity("example.notes", "Notes")),
     )
+
     @Test
     fun givenFirstRun_whenSelectingOff_thenManualCheckIsHiddenAndCancelDoesNotChangeMode() {
         val settings = mutableStateOf(WakeCollection())
@@ -195,8 +198,9 @@ class WakeOverviewScreenTest {
         compose.onNodeWithText(resources.getString(string.feature_wake_api_cancel)).performClick()
         compose.runOnIdle { assertThat(settings.value.mode).isEqualTo(WakeCollectionMode.OFF) }
     }
+
     @Test
-    fun givenLowerLimit_whenCancellingConfirmation_thenNothingIsSaved() {
+    fun givenLowerLimit_whenCancelledThenConfirmed_thenOnlyTheConfirmedLimitIsSaved() {
         val saved = mutableListOf<WakeCollection>()
         compose.setContent {
             BlockerTheme {
@@ -204,10 +208,14 @@ class WakeOverviewScreenTest {
             }
         }
         val resources = compose.activity.resources
-        compose.onNodeWithText("5000").performClick()
+        compose.onNodeWithText("5000").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(resources.getString(android.R.string.ok)).performClick()
         compose.onNodeWithText(resources.getString(string.feature_wake_api_collection_trim, 5_000)).assertExists()
         compose.onNodeWithText(resources.getString(android.R.string.cancel)).performClick()
         compose.runOnIdle { assertThat(saved).isEmpty() }
+        compose.onNodeWithText(resources.getString(android.R.string.ok)).performClick()
+        compose.onNodeWithText(resources.getString(string.feature_wake_api_collection_trim, 5_000)).assertExists()
+        compose.onNodeWithText(resources.getString(android.R.string.ok)).performClick()
+        compose.runOnIdle { assertThat(saved).containsExactly(WakeCollection(recordLimit = 5_000)) }
     }
 }

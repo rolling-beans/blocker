@@ -38,7 +38,7 @@ jobs:
         run: python3 tools/benchmark_wake_writes.py
       - name: Compile the debug APK and run wake tests
         run: |
-          ./gradlew --continue --console=plain -Proborazzi.test.verify=false -Proborazzi.test.record=true \
+          ./gradlew --continue --console=plain -Proborazzi.test.verify=true -Proborazzi.test.record=false \
             :app-compose:assembleDebug \
             :core:datastore:testDebugUnitTest --tests '*BlockerPreferencesDataSourceTest' \
             :core:database:testDebugUnitTest --tests '*.wake.*' \

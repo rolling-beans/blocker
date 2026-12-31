@@ -30,6 +30,12 @@ has the potential to be extended in the future.
 2. Easy to use
 3. Supports multiple control types
 
+## Wake history controls in this fork
+
+Open **Background activity → ⋮ → Wake history**. Automatic checks still default to 30 minutes. Manual collects only on **Check now**. Off hides that action and retains saved history. Both quiet modes continue maintaining existing user firewall rules. A check that has already started collecting can finish.
+
+The default raw event cap remains 50,000. Confirming a lower cap permanently removes older excess events on the next import. [Read about retention, write counters and the reproducible SQLite comparison](docs/wake-collection.md).
+
 ## SDK and component catalog
 
 Blocker identifies third-party SDKs and displays component descriptions using data from

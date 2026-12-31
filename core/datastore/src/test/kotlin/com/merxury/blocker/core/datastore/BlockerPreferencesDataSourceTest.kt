@@ -190,6 +190,7 @@ class BlockerPreferencesDataSourceTest {
         subject.setLibDisplayLanguage(language)
         assertEquals(subject.userData.first().libDisplayLanguage, language)
     }
+
     @Test
     fun givenOldPreferences_whenReadingWakePolicy_thenAutomaticChecksKeepThirtyMinutes() = testScope.runTest {
         assertEquals(WakeCollection(WakeCollectionMode.AUTOMATIC, 30), subject.userData.first().wakeCollection)
