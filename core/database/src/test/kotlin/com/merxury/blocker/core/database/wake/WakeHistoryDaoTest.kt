@@ -223,6 +223,40 @@ class WakeHistoryDaoTest {
     }
 
     @Test
+    fun givenMixedPriorIds_whenTrimming_thenKeysSurviveAndMissingIdsAreBackfilled() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.history()
+            val event = WakeRecord(
+                "a", "boot", 4, 1_000, "statsd", "ServiceRequestEventReported", 10123, 10124,
+                "client", "target", ".Service", "action", 3, null, null, "{}",
+            )
+            val evicted = listOf(event, event.copy(id = "b", wallMillis = 1_003), event.copy(id = "c", wallMillis = 1_005))
+            dao.insertRecords(evicted)
+            val ids = evicted.map { ImportedWakeId(it.id, it.wallMillis) }
+            val rowIds = dao.markSeen(ids.take(2))
+            val snapshots = List(5_000) { event.copy(id = "new-$it", wallMillis = 2_000, source = "INTENTS") }
+            dao.importRecords(snapshots, cutoff = 1_000, recordLimit = 5_000)
+            assertThat(dao.recordCount()).isEqualTo(5_000)
+            db.openHelper.readableDatabase.query("SELECT rowid, observedAt FROM ImportedWakeId ORDER BY id").use {
+                assertThat(it.moveToFirst()).isTrue()
+                assertThat(it.getLong(0)).isEqualTo(rowIds[0])
+                assertThat(it.getLong(1)).isEqualTo(1_000L)
+                assertThat(it.moveToNext()).isTrue()
+                assertThat(it.getLong(0)).isEqualTo(rowIds[1])
+                assertThat(it.getLong(1)).isEqualTo(1_002L)
+                assertThat(it.moveToNext()).isTrue()
+                assertThat(it.getLong(1)).isEqualTo(1_004L)
+                assertThat(it.moveToNext()).isFalse()
+            }
+            assertThat(dao.markSeen(ids)).containsExactly(-1L, -1L, -1L)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun givenStableRelations_whenAnEdgeChangesAcrossChunks_thenOnlyTheDeltaIsWritten() = runTest {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java)
             .allowMainThreadQueries().build()

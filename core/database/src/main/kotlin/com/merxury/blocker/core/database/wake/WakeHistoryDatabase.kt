@@ -168,8 +168,11 @@ abstract class WakeHistoryDao {
         expireTotals(cutoff / 86_400_000 - 365)
         expire(cutoff)
         deduplicateHeldConnections()
-        recordTrimmed(cutoff, PERIODIC_SNAPSHOT_SOURCES.toList(), recordLimit)
-        trim(recordLimit)
+        if (recordCount() > recordLimit) {
+            updateTrimmedIds(cutoff, recordLimit)
+            recordTrimmed(cutoff, PERIODIC_SNAPSHOT_SOURCES.toList(), recordLimit)
+            trim(recordLimit)
+        }
         pruneRelations()
         pruneContinuations()
         pruneIdentities(cutoff)
@@ -216,14 +219,33 @@ abstract class WakeHistoryDao {
     )
     abstract suspend fun deduplicateHeldConnections()
 
+    @Query("SELECT COUNT(*) FROM WakeRecord")
+    abstract suspend fun recordCount(): Int
+
+    // Replayable IDs are normally present already. Keep their rowids and primary-key index.
+    // Read the original time from WakeRecord, including at the exact retention boundary.
+    @Query(
+        """
+        UPDATE ImportedWakeId
+        SET observedAt = (
+          SELECT CASE WHEN wallMillis > :cutoff THEN wallMillis - 1 ELSE wallMillis END
+          FROM WakeRecord WHERE id = ImportedWakeId.id
+        )
+        WHERE id IN (
+          SELECT id FROM WakeRecord ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET :recordLimit
+        )
+        """,
+    )
+    abstract suspend fun updateTrimmedIds(cutoff: Long, recordLimit: Int)
+
     /**
-     * Preserve every replayable event ID, but only one eviction marker per timestamp for
+     * Backfill missing replayable IDs and keep just one eviction marker per timestamp for
      * periodic snapshots. Snapshots bypass markSeen and only contribute their time to MIN.
      * Group after the limit, so both a partially evicted batch and the cutoff behave as before.
      */
     @Query(
         """
-        INSERT OR REPLACE INTO ImportedWakeId(id, observedAt)
+        INSERT OR IGNORE INTO ImportedWakeId(id, observedAt)
         SELECT MIN(id), CASE WHEN wallMillis > :cutoff THEN wallMillis - 1 ELSE wallMillis END
         FROM (
           SELECT id, wallMillis, source FROM WakeRecord
