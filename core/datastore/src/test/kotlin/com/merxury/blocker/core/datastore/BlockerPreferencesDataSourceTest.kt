@@ -26,6 +26,8 @@ import com.merxury.blocker.core.model.preference.DarkThemeConfig
 import com.merxury.blocker.core.model.preference.RuleServerProvider
 import com.merxury.blocker.core.model.preference.SortingOrder
 import com.merxury.blocker.core.model.preference.TopAppType
+import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.preference.WakeCollectionMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -187,5 +189,23 @@ class BlockerPreferencesDataSourceTest {
         val language = "fr"
         subject.setLibDisplayLanguage(language)
         assertEquals(subject.userData.first().libDisplayLanguage, language)
+    }
+    @Test
+    fun givenOldPreferences_whenReadingWakePolicy_thenAutomaticChecksKeepThirtyMinutes() = testScope.runTest {
+        assertEquals(WakeCollection(WakeCollectionMode.AUTOMATIC, 30), subject.userData.first().wakeCollection)
+    }
+
+    @Test
+    fun givenCustomInterval_whenChangingWakeMode_thenBothValuesPersistTogether() = testScope.runTest {
+        val store = InMemoryDataStore(UserPreferences.getDefaultInstance())
+        val first = BlockerPreferencesDataSource(store)
+        first.setAutoBlockEnabled(true)
+        for (mode in WakeCollectionMode.entries) {
+            val settings = WakeCollection(mode, 360)
+            first.setWakeCollection(settings)
+            val read = BlockerPreferencesDataSource(store).userData.first()
+            assertEquals(settings, read.wakeCollection)
+            assertTrue(read.autoBlockEnabled)
+        }
     }
 }

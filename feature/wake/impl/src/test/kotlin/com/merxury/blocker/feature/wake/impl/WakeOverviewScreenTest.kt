@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
+import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.preference.WakeCollectionMode
 import com.merxury.blocker.feature.wake.api.R.plurals
 import com.merxury.blocker.feature.wake.api.R.string
 import dagger.hilt.android.testing.HiltTestApplication
@@ -26,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import com.merxury.blocker.core.designsystem.R.string as designString
+import com.merxury.blocker.core.ui.R.string as coreString
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)
@@ -159,4 +162,36 @@ class WakeOverviewScreenTest {
         checking = false,
         dormantApps = listOf(WakeAppIdentity("example.notes", "Notes")),
     )
+    @Test
+    fun givenFirstRun_whenSelectingOff_thenManualCheckIsHiddenAndCancelDoesNotChangeMode() {
+        val settings = mutableStateOf(WakeCollection())
+        val resources = compose.activity.resources
+        val menu = resources.getString(coreString.core_ui_more_menu)
+        val edit = resources.getString(string.feature_wake_api_collection)
+        val check = resources.getString(string.feature_wake_api_check_now)
+        compose.setContent {
+            BlockerTheme {
+                WakeOverviewScreen(
+                    state = WakeOverviewUiState.Collecting(false),
+                    onGrantAccess = {},
+                    onCheckNow = {},
+                    onAppClick = {},
+                    collection = settings.value,
+                    onCollectionChange = { settings.value = it },
+                )
+            }
+        }
+        compose.onNodeWithText(check).assertExists()
+        compose.onNodeWithContentDescription(menu).performClick()
+        compose.onNodeWithText(edit).performClick()
+        compose.onNodeWithText(resources.getString(string.feature_wake_api_collection_off)).performClick()
+        compose.onNodeWithText(resources.getString(android.R.string.ok)).performClick()
+        compose.runOnIdle { assertThat(settings.value.mode).isEqualTo(WakeCollectionMode.OFF) }
+        compose.onNodeWithText(check).assertDoesNotExist()
+        compose.onNodeWithContentDescription(menu).performClick()
+        compose.onNodeWithText(edit).performClick()
+        compose.onNodeWithText(resources.getString(string.feature_wake_api_collection_manual)).performClick()
+        compose.onNodeWithText(resources.getString(string.feature_wake_api_cancel)).performClick()
+        compose.runOnIdle { assertThat(settings.value.mode).isEqualTo(WakeCollectionMode.OFF) }
+    }
 }

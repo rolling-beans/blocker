@@ -15,7 +15,7 @@ class TestWakeRunRequester @Inject constructor() : WakeRunRequester {
     var requests = 0
         private set
 
-    override fun requestRun() {
+    override fun requestRun(userInitiated: Boolean) {
         requests++
     }
 }

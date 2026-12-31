@@ -266,4 +266,18 @@
     <string name="feature_wake_api_method_screen_off_job">يشغّل مهمة في الخلفية أثناء إطفاء الشاشة</string>
     <string name="feature_wake_api_method_screen_off_overlay">يبقي نافذة عائمة أثناء إطفاء الشاشة</string>
     <string name="feature_wake_api_method_screen_off_self_bind">عملية مرتبطة ذاتيًا أثناء إطفاء الشاشة</string>
+    <string name="feature_wake_api_collection">سجل التنشيط</string>
+    <string name="feature_wake_api_collection_auto">تلقائي</string>
+    <string name="feature_wake_api_collection_manual">يدوي</string>
+    <string name="feature_wake_api_collection_off">إيقاف</string>
+    <string name="feature_wake_api_collection_period">الفاصل بين عمليات الفحص</string>
+    <string name="feature_wake_api_collection_auto_help">قد يؤجل Android الفحص. قد تؤدي الفترات الطويلة إلى فقد بعض الأحداث وتأخير القواعد الجديدة.</string>
+    <string name="feature_wake_api_collection_manual_help">يتحدث السجل فقط عند الضغط على التحقق الآن.</string>
+    <string name="feature_wake_api_collection_off_help">توقف الجمع. يظل السجل المحفوظ متاحًا.</string>
+    <string name="feature_wake_api_collection_rules">لن تتم إضافة قواعد تلقائية جديدة في الخلفية. تبقى عناصر التحكم اليدوية والحظر الحالي. قد تتم إزالة قواعد جدار الحماية القديمة.</string>
+    <string name="feature_wake_api_collection_failed">تعذّر حفظ إعدادات السجل</string>
+    <string name="feature_wake_api_collection_idle">لا يوجد فحص جارٍ</string>
+    <string name="feature_wake_api_collection_schedule">الفاصل %1$s. قد يؤجل Android الفحص التالي.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d د</string>
+    <string name="feature_wake_api_collection_hours">%1$d س</string>
 </resources>

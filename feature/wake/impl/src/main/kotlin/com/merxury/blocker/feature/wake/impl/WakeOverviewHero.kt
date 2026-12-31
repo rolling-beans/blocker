@@ -31,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.graphics.shapes.RoundedPolygon
 import com.merxury.blocker.core.designsystem.icon.BlockerActionIcon
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
+import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.preference.WakeCollectionMode
 import com.merxury.blocker.feature.wake.api.R.plurals
 import com.merxury.blocker.feature.wake.api.R.string
 import com.merxury.blocker.core.ui.R.string as coreString
@@ -40,13 +42,14 @@ internal fun WakeOverviewHero(
     state: WakeOverviewUiState,
     onGrantAccess: () -> Unit,
     onCheckNow: () -> Unit,
+    collection: WakeCollection,
 ) {
     val variant = when (state) {
         WakeOverviewUiState.Loading -> return
         WakeOverviewUiState.NoAccess -> HeroVariant.NoAccess
         WakeOverviewUiState.NotOwnerProfile -> HeroVariant.NotOwner
         WakeOverviewUiState.ReadsRefused -> HeroVariant.ReadsRefused
-        is WakeOverviewUiState.Collecting -> HeroVariant.Collecting
+        is WakeOverviewUiState.Collecting -> if (state.checking || collection.automatic) HeroVariant.Collecting else HeroVariant.Idle
         is WakeOverviewUiState.Ready -> if (state.keepAlive.isEmpty()) HeroVariant.Clean else HeroVariant.KeepAlive
     }
 
@@ -62,19 +65,27 @@ internal fun WakeOverviewHero(
                 style = MaterialTheme.typography.headlineSmall,
             )
             when (state) {
-                is WakeOverviewUiState.Ready -> HeroBody(
-                    if (state.attention.isEmpty()) {
-                        stringResource(string.feature_wake_api_all_managed)
+                is WakeOverviewUiState.Ready -> {
+                    if (collection.automatic) {
+                        HeroBody(
+                            if (state.attention.isEmpty()) {
+                                stringResource(string.feature_wake_api_all_managed)
+                            } else {
+                                val count = state.attention.size
+                                pluralStringResource(plurals.feature_wake_api_more_need_attention, count, count)
+                            },
+                        )
                     } else {
-                        val count = state.attention.size
-                        pluralStringResource(plurals.feature_wake_api_more_need_attention, count, count)
-                    },
-                )
+                        HeroBody(collection.summary())
+                    }
+                }
 
                 is WakeOverviewUiState.Collecting -> {
-                    HeroBody(stringResource(string.feature_wake_api_collecting_body))
-                    FilledTonalButton(onClick = onCheckNow, enabled = !state.checking) {
-                        Text(stringResource(string.feature_wake_api_check_now))
+                    HeroBody(collection.summary())
+                    if (collection.manualAllowed) {
+                        FilledTonalButton(onClick = onCheckNow, enabled = !state.checking) {
+                            Text(stringResource(string.feature_wake_api_check_now))
+                        }
                     }
                 }
 
@@ -88,7 +99,20 @@ internal fun WakeOverviewHero(
     }
 }
 
-private enum class HeroVariant { KeepAlive, Clean, Collecting, NoAccess, NotOwner, ReadsRefused }
+@Composable
+private fun WakeCollection.summary(): String = when (mode) {
+    WakeCollectionMode.MANUAL -> stringResource(string.feature_wake_api_collection_manual_help)
+
+    WakeCollectionMode.OFF -> stringResource(string.feature_wake_api_collection_off_help)
+
+    WakeCollectionMode.AUTOMATIC -> if (intervalMinutes == WakeCollection.DEFAULT_INTERVAL) {
+        stringResource(string.feature_wake_api_collecting_body)
+    } else {
+        stringResource(string.feature_wake_api_collection_schedule, wakeIntervalLabel(intervalMinutes))
+    }
+}
+
+private enum class HeroVariant { Idle, KeepAlive, Clean, Collecting, NoAccess, NotOwner, ReadsRefused }
 
 private data class HeroShape(val outline: RoundedPolygon, val icon: ImageVector, val container: Color, val tint: Color)
 
@@ -98,6 +122,8 @@ private fun heroTitle(variant: HeroVariant, ready: WakeOverviewUiState.Ready?): 
         val count = checkNotNull(ready).keepAlive.size
         pluralStringResource(plurals.feature_wake_api_keep_alive_apps, count, count)
     }
+
+    HeroVariant.Idle -> stringResource(string.feature_wake_api_collection_idle)
 
     HeroVariant.Clean -> stringResource(string.feature_wake_api_none_found)
 
@@ -169,6 +195,13 @@ private fun WakeHeroShape(variant: HeroVariant, modifier: Modifier = Modifier) {
         HeroVariant.ReadsRefused -> HeroShape(
             MaterialShapes.Circle,
             BlockerIcons.Update,
+            colors.surfaceContainerHighest,
+            colors.onSurfaceVariant,
+        )
+
+        HeroVariant.Idle -> HeroShape(
+            MaterialShapes.Circle,
+            BlockerIcons.Bedtime,
             colors.surfaceContainerHighest,
             colors.onSurfaceVariant,
         )

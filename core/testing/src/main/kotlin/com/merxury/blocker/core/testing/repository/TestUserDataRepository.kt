@@ -26,6 +26,7 @@ import com.merxury.blocker.core.model.preference.RuleServerProvider
 import com.merxury.blocker.core.model.preference.SortingOrder
 import com.merxury.blocker.core.model.preference.TopAppType
 import com.merxury.blocker.core.model.preference.UserPreferenceData
+import com.merxury.blocker.core.model.preference.WakeCollection
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -141,5 +142,8 @@ class TestUserDataRepository : UserDataRepository {
 
     fun sendUserData(userData: UserPreferenceData) {
         _userData.tryEmit(userData)
+    }
+    override suspend fun setWakeCollection(settings: WakeCollection) {
+        _userData.tryEmit(currentUserData.copy(wakeCollection = settings))
     }
 }

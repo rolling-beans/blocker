@@ -67,7 +67,7 @@ class WakeDetectionDaoTest {
             assertThat(awaitItem()).isFalse()
             dao.putFindings(listOf(finding(1)))
             assertThat(awaitItem()).isTrue()
-            dao.clearFindings(1, 1)
+            dao.replaceDetection(1, 1, emptyList(), emptyList(), 1)
             assertThat(awaitItem()).isFalse()
         }
     }
@@ -210,4 +210,18 @@ class WakeDetectionDaoTest {
     private fun finding(day: Long, id: String = "f$day", target: String = "pkg", actor: String? = null) = WakeFindingDay(id, day, target, "UNKNOWN|${actor.orEmpty()}|$target|", "UNKNOWN", null, actor, null, null, null, "NONE", "DIRECT", null, 0, 1, 0, 0, day, 0)
 
     private fun verdict(day: Long) = WakeVerdictDay(day, "pkg", "NORMAL", 1, 1, 0, 0, 0, 0, 0, 0)
+    @Test
+    fun givenUnchangedDays_whenRefreshingOneDay_thenOnlyChangedRowsAreReplaced() = runTest {
+        val stable = finding(1)
+        val changed = finding(2)
+        dao.replaceDetection(1, 2, listOf(stable, changed), listOf(verdict(1), verdict(2)), 1)
+        val sql = db.openHelper.writableDatabase
+        for (table in listOf("WakeFinding", "WakeVerdict")) {
+            sql.execSQL("CREATE TRIGGER no_rewrite_$table BEFORE INSERT ON $table WHEN NEW.day = 1 BEGIN SELECT RAISE(ABORT, 'unchanged day'); END")
+        }
+        val update = changed.copy(count = 9)
+        dao.replaceDetection(1, 2, listOf(stable, update), listOf(verdict(1)), 1)
+        assertThat(dao.findingsBetween(1, 2)).containsExactly(stable, update)
+        assertThat(dao.verdictsBetween(1, 2)).containsExactly(verdict(1))
+    }
 }

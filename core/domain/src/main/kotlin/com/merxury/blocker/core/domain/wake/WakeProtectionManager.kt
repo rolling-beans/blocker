@@ -42,7 +42,7 @@ class WakeProtectionManager @Inject constructor(
         protection.resetFirewall(packageName)
     }
 
-    suspend fun reconcile(): Boolean = withContext(ioDispatcher) {
+    suspend fun reconcile(allowCollection: suspend () -> Boolean = { true }): Boolean = withContext(ioDispatcher) {
         reconciliation.withLock {
             val now = System.currentTimeMillis()
             try {
@@ -62,6 +62,9 @@ class WakeProtectionManager @Inject constructor(
                     syncUserFirewallRules(writes, now)
                     writes
                 }
+                // Check after taking the mutex: an earlier check can still be running when
+                // the user disables collection. Rule maintenance above does not need history.
+                if (!allowCollection()) return@withLock true
                 val capture = repository.collect(now - repository.lastDiagnostic >= 86_400_000, identity)
                 val records = repository.attributionRecords(capture.boot)
                 val relations = WakeAttribution.relationships(records)

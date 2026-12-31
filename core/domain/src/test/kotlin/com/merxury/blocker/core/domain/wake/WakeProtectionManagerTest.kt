@@ -547,4 +547,14 @@ class WakeProtectionManagerTest {
         verify(repository).saveProtections(recorded.capture())
         assertThat(recorded.firstValue.single().configured).isFalse()
     }
+    @Test
+    fun givenCollectionPaused_whenReconciling_thenSyncUserRulesWithoutReadingHistory() = runTest {
+        authorizedWith()
+        assertThat(manager.reconcile { false }).isTrue()
+        verify(userFirewall).sync()
+        verify(repository, never()).collect(any(), any())
+        verify(repository, never()).attributionRecords(any())
+        verify(repository, never()).detectionEvidence(any(), any())
+        verify(catalogue, never()).evaluate(any(), any(), any(), any(), any())
+    }
 }

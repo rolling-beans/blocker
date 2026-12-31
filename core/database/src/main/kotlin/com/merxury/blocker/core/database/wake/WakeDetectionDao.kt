@@ -4,6 +4,7 @@
 package com.merxury.blocker.core.database.wake
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
@@ -114,11 +115,17 @@ abstract class WakeDetectionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putPeriod(period: WakeHoldPeriod)
 
-    @Query("DELETE FROM WakeHoldProcess WHERE periodId = :periodId")
-    abstract suspend fun clearProcesses(periodId: String)
+    @Query("SELECT * FROM WakeHoldProcess WHERE periodId = :periodId")
+    abstract suspend fun processesFor(periodId: String): List<WakeHoldProcess>
 
-    @Query("DELETE FROM WakeHoldAssociation WHERE periodId = :periodId")
-    abstract suspend fun clearAssociations(periodId: String)
+    @Query("SELECT * FROM WakeHoldAssociation WHERE periodId = :periodId")
+    abstract suspend fun associationsFor(periodId: String): List<WakeHoldAssociation>
+
+    @Delete
+    abstract suspend fun deleteProcesses(rows: List<WakeHoldProcess>)
+
+    @Delete
+    abstract suspend fun deleteAssociations(rows: List<WakeHoldAssociation>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putProcesses(rows: List<WakeHoldProcess>)
@@ -129,11 +136,21 @@ abstract class WakeDetectionDao {
     /** Replaces everything known about a period with a newer read of it. */
     @Transaction
     open suspend fun replacePeriod(period: WakeHoldPeriod, processes: List<WakeHoldProcess>, associations: List<WakeHoldAssociation>) {
-        clearProcesses(period.periodId)
-        clearAssociations(period.periodId)
         putPeriod(period)
-        putProcesses(processes)
-        putAssociations(associations)
+        applyWakeChanges(
+            processesFor(period.periodId),
+            processes,
+            { Triple(it.target, it.uid, it.process) },
+            ::deleteProcesses,
+            ::putProcesses,
+        )
+        applyWakeChanges(
+            associationsFor(period.periodId),
+            associations,
+            { it.copy(boundMillis = 0, activeMillis = 0) },
+            ::deleteAssociations,
+            ::putAssociations,
+        )
     }
 
     @Query("SELECT signature FROM WakeStartInfoSeen WHERE signature IN (:signatures)")
@@ -222,11 +239,17 @@ abstract class WakeDetectionDao {
     @Query("SELECT a.* FROM WakeHoldAssociation a JOIN WakeHoldPeriod h ON a.periodId = h.periodId WHERE h.endMillis >= :since")
     abstract suspend fun holdAssociations(since: Long): List<WakeHoldAssociation>
 
-    @Query("DELETE FROM WakeFinding WHERE day BETWEEN :from AND :through")
-    abstract suspend fun clearFindings(from: Long, through: Long)
+    @Query("SELECT * FROM WakeFinding WHERE day BETWEEN :from AND :through")
+    abstract suspend fun findingsBetween(from: Long, through: Long): List<WakeFindingDay>
 
-    @Query("DELETE FROM WakeVerdict WHERE day BETWEEN :from AND :through")
-    abstract suspend fun clearVerdicts(from: Long, through: Long)
+    @Query("SELECT * FROM WakeVerdict WHERE day BETWEEN :from AND :through")
+    abstract suspend fun verdictsBetween(from: Long, through: Long): List<WakeVerdictDay>
+
+    @Delete
+    abstract suspend fun deleteFindings(rows: List<WakeFindingDay>)
+
+    @Delete
+    abstract suspend fun deleteVerdicts(rows: List<WakeVerdictDay>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putFindings(rows: List<WakeFindingDay>)
@@ -264,10 +287,20 @@ abstract class WakeDetectionDao {
     /** Recomputed days replace their previous rows. Days before [firstKeptDay] expire. */
     @Transaction
     open suspend fun replaceDetection(from: Long, through: Long, findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay>, firstKeptDay: Long) {
-        clearFindings(from, through)
-        clearVerdicts(from, through)
-        putFindings(findings.filter { it.day in from..through })
-        putVerdicts(verdicts.filter { it.day in from..through })
+        applyWakeChanges(
+            findingsBetween(from, through),
+            findings.filter { it.day in from..through },
+            WakeFindingDay::id,
+            ::deleteFindings,
+            ::putFindings,
+        )
+        applyWakeChanges(
+            verdictsBetween(from, through),
+            verdicts.filter { it.day in from..through },
+            { it.day to it.target },
+            ::deleteVerdicts,
+            ::putVerdicts,
+        )
         expireFindings(firstKeptDay)
         expireVerdicts(firstKeptDay)
     }

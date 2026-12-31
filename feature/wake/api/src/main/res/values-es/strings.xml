@@ -194,4 +194,18 @@
     <string name="feature_wake_api_method_screen_off_job">Ejecuta una tarea en segundo plano con la pantalla apagada</string>
     <string name="feature_wake_api_method_screen_off_overlay">Mantiene una ventana superpuesta con la pantalla apagada</string>
     <string name="feature_wake_api_method_screen_off_self_bind">Proceso autoenlazado con la pantalla apagada</string>
+    <string name="feature_wake_api_collection">Historial de activaciones</string>
+    <string name="feature_wake_api_collection_auto">Automático</string>
+    <string name="feature_wake_api_collection_manual">Manual</string>
+    <string name="feature_wake_api_collection_off">Desactivado</string>
+    <string name="feature_wake_api_collection_period">Intervalo de comprobación</string>
+    <string name="feature_wake_api_collection_auto_help">Android puede retrasar las comprobaciones. Los intervalos largos pueden omitir eventos y retrasar la aplicación de reglas nuevas.</string>
+    <string name="feature_wake_api_collection_manual_help">El historial solo se actualiza al pulsar Comprobar ahora.</string>
+    <string name="feature_wake_api_collection_off_help">La recopilación está desactivada. El historial guardado sigue disponible.</string>
+    <string name="feature_wake_api_collection_rules">No se añaden reglas automáticas en segundo plano. Los controles manuales y los bloqueos se conservan. Se pueden retirar reglas obsoletas del cortafuegos.</string>
+    <string name="feature_wake_api_collection_failed">No se han podido guardar los ajustes del historial</string>
+    <string name="feature_wake_api_collection_idle">Sin comprobaciones en curso</string>
+    <string name="feature_wake_api_collection_schedule">Intervalo de %1$s. Android puede retrasar la siguiente comprobación.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d min</string>
+    <string name="feature_wake_api_collection_hours">%1$d h</string>
 </resources>

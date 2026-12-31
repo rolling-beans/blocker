@@ -10,5 +10,6 @@ interface WakeRunRequester {
     /** Whether any one-time wake run is enqueued or running. */
     val isRunning: Flow<Boolean>
 
-    fun requestRun()
+    /** Only the explicit Check now button can opt into collection in manual mode. */
+    fun requestRun(userInitiated: Boolean = false)
 }

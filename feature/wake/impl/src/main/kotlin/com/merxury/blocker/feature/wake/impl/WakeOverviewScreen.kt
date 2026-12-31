@@ -40,6 +40,7 @@ import com.merxury.blocker.core.designsystem.component.BlockerSearchTextField
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
 import com.merxury.blocker.core.designsystem.component.DropDownMenuItem
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
+import com.merxury.blocker.core.model.preference.WakeCollection
 import com.merxury.blocker.core.ui.LocalSnackbarHostState
 import com.merxury.blocker.feature.wake.api.R.string
 import com.merxury.blocker.core.ui.R.string as coreString
@@ -63,7 +64,21 @@ internal fun WakeOverviewRoute(
         }
     }
 
-    WakeOverviewScreen(state, viewModel::grantAccess, viewModel::checkNow, onAppClick)
+    val saveFailure = stringResource(string.feature_wake_api_collection_failed)
+    LaunchedEffect(viewModel, lifecycle, snackbar, saveFailure) {
+        viewModel.collectionSaveFailures.flowWithLifecycle(lifecycle).collect {
+            snackbar.showSnackbar(saveFailure)
+        }
+    }
+    val collection by viewModel.collection.collectAsStateWithLifecycle(initialValue = null)
+    WakeOverviewScreen(
+        state = if (collection == null) WakeOverviewUiState.Loading else state,
+        onGrantAccess = viewModel::grantAccess,
+        onCheckNow = viewModel::checkNow,
+        onAppClick = onAppClick,
+        collection = collection ?: WakeCollection(),
+        onCollectionChange = viewModel::setCollection,
+    )
 }
 
 @Composable
@@ -73,7 +88,13 @@ internal fun WakeOverviewScreen(
     onCheckNow: () -> Unit,
     onAppClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    collection: WakeCollection = WakeCollection(),
+    onCollectionChange: (WakeCollection) -> Unit = {},
 ) {
+    var editCollection by rememberSaveable { mutableStateOf(false) }
+    if (editCollection && state != WakeOverviewUiState.Loading) {
+        WakeCollectionDialog(collection, onCollectionChange) { editCollection = false }
+    }
     var blockedExpanded by rememberSaveable { mutableStateOf(false) }
     var trustedExpanded by rememberSaveable { mutableStateOf(false) }
     var dormantExpanded by rememberSaveable { mutableStateOf(false) }
@@ -107,11 +128,18 @@ internal fun WakeOverviewScreen(
             )
             return@Column
         }
-        WakeOverviewTopBar(ready, onCheckNow, onSearch = { searchOpen = true })
+        WakeOverviewTopBar(
+            state = state,
+            collection = collection,
+            onCheckNow = onCheckNow,
+            onSearch = { searchOpen = true },
+            onSettings = { editCollection = true },
+        )
         if (state != WakeOverviewUiState.Loading) {
             WakeOverviewList(
                 state = state,
                 listState = overviewListState,
+                collection = collection,
                 blockedExpanded = blockedExpanded,
                 trustedExpanded = trustedExpanded,
                 dormantExpanded = dormantExpanded,
@@ -133,6 +161,7 @@ internal fun WakeOverviewScreen(
 private fun WakeOverviewList(
     state: WakeOverviewUiState,
     listState: LazyListState,
+    collection: WakeCollection,
     blockedExpanded: Boolean,
     trustedExpanded: Boolean,
     dormantExpanded: Boolean,
@@ -153,7 +182,7 @@ private fun WakeOverviewList(
             contentPadding = PaddingValues(WakeContentSpacing),
         ) {
             item(key = "hero") {
-                WakeOverviewHero(state, onGrantAccess, onCheckNow)
+                WakeOverviewHero(state, onGrantAccess, onCheckNow, collection)
             }
             when (state) {
                 is WakeOverviewUiState.Ready -> {
@@ -188,16 +217,27 @@ private fun WakeOverviewList(
 }
 
 @Composable
-private fun WakeOverviewTopBar(state: WakeOverviewUiState.Ready?, onCheckNow: () -> Unit, onSearch: () -> Unit) {
+private fun WakeOverviewTopBar(
+    state: WakeOverviewUiState,
+    collection: WakeCollection,
+    onCheckNow: () -> Unit,
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+) {
     BlockerTopAppBar(title = stringResource(string.feature_wake_api_title)) {
-        if (state != null) {
-            if (state.hasSearchableApps) {
-                BlockerIconButton(BlockerIcons.Search, stringResource(string.feature_wake_api_search_apps), onClick = onSearch)
-            }
+        if (state is WakeOverviewUiState.Ready && state.hasSearchableApps) {
+            BlockerIconButton(BlockerIcons.Search, stringResource(string.feature_wake_api_search_apps), onClick = onSearch)
+        }
+        if (state != WakeOverviewUiState.Loading && state != WakeOverviewUiState.NotOwnerProfile) {
             BlockerAppTopBarMenu(
                 menuIcon = BlockerIcons.MoreVert,
                 menuIconDesc = coreString.core_ui_more_menu,
-                menuList = listOf(DropDownMenuItem(string.feature_wake_api_check_now, onCheckNow, enabled = !state.checking)),
+                menuList = buildList {
+                    if (state is WakeOverviewUiState.Ready && collection.manualAllowed) {
+                        add(DropDownMenuItem(string.feature_wake_api_check_now, onCheckNow, enabled = !state.checking))
+                    }
+                    add(DropDownMenuItem(string.feature_wake_api_collection, onSettings))
+                },
             )
         }
     }

@@ -15,6 +15,7 @@ import com.merxury.blocker.core.data.wake.WakeTrustedAppRepository
 import com.merxury.blocker.core.domain.wake.ObserveWakeAvailabilityUseCase
 import com.merxury.blocker.core.domain.wake.ObserveWakeOverviewUseCase
 import com.merxury.blocker.core.domain.wake.RequestWakeCheckUseCase
+import com.merxury.blocker.core.model.preference.WakeCollection
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.wake.WakeAvailability
 import com.merxury.blocker.core.privileged.PrivilegedChannel
@@ -25,12 +26,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -42,7 +46,7 @@ internal class WakeOverviewViewModel @Inject constructor(
     trustedApps: WakeTrustedAppRepository,
     installedApps: InstalledAppRepository,
     selectedUsers: SelectedUserRepository,
-    userData: UserDataRepository,
+    private val userData: UserDataRepository,
     runs: WakeRunRequester,
     private val requestCheck: RequestWakeCheckUseCase,
     private val channel: PrivilegedChannel,
@@ -50,6 +54,10 @@ internal class WakeOverviewViewModel @Inject constructor(
 
     private val grantFailures = Channel<Unit>(Channel.CONFLATED)
     val accessGrantFailures = grantFailures.receiveAsFlow()
+
+    val collection = userData.userData.map { it.wakeCollection }.distinctUntilChanged()
+    private val saveFailures = Channel<Unit>(Channel.CONFLATED)
+    val collectionSaveFailures = saveFailures.receiveAsFlow()
 
     private val showSystemApps = userData.userData.map { it.showSystemApps }.distinctUntilChanged()
     private val ownerApps = installedApps.apps(selectedUsers.ownUser)
@@ -112,7 +120,17 @@ internal class WakeOverviewViewModel @Inject constructor(
     fun checkNow() {
         viewModelScope.launch {
             // The request rechecks availability in case it changed after the control was tapped.
-            requestCheck()
+            if (collection.first().manualAllowed) requestCheck()
+        }
+    }
+    fun setCollection(settings: WakeCollection) {
+        viewModelScope.launch {
+            try {
+                userData.setWakeCollection(settings)
+            } catch (e: IOException) {
+                Timber.w(e, "Cannot save wake collection settings")
+                saveFailures.send(Unit)
+            }
         }
     }
 }

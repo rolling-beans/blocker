@@ -6,6 +6,7 @@ package com.merxury.blocker.core.database.wake
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
@@ -246,8 +247,11 @@ abstract class WakeHistoryDao {
     )
     abstract fun chains(): Flow<List<WakeChainSegment>>
 
-    @Query("DELETE FROM WakeContinuation WHERE incoming IN (:ids) OR outgoing IN (:ids)")
-    abstract suspend fun clearContinuations(ids: List<String>)
+    @Query("SELECT * FROM WakeContinuation WHERE incoming IN (:ids) OR outgoing IN (:ids)")
+    abstract suspend fun continuationsFor(ids: List<String>): List<WakeContinuation>
+
+    @Delete
+    abstract suspend fun deleteContinuations(rows: List<WakeContinuation>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putContinuations(rows: List<WakeContinuation>)
@@ -273,18 +277,21 @@ abstract class WakeHistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putRelations(relations: List<WakeRelation>)
 
-    @Query("DELETE FROM WakeRelation WHERE requestId IN (:ids)")
-    abstract suspend fun clearRelations(ids: List<String>)
+    @Query("SELECT * FROM WakeRelation WHERE requestId IN (:ids)")
+    abstract suspend fun relationsFor(ids: List<String>): List<WakeRelation>
+
+    @Delete
+    abstract suspend fun deleteRelations(rows: List<WakeRelation>)
 
     @Transaction
     open suspend fun replaceRelations(ids: List<String>, relations: List<WakeRelation>, continuations: List<WakeContinuation>) {
-        // clearContinuations binds each ID twice. Older Android SQLite accepts 999 parameters.
-        ids.chunked(499).forEach {
-            clearRelations(it)
-            clearContinuations(it)
-        }
-        putRelations(relations)
-        putContinuations(continuations)
+        // Both endpoints can invalidate a continuation. Read all chunks before changing any rows:
+        // the same edge may be returned by two chunks. Older SQLite accepts 999 variables.
+        val chunks = ids.chunked(499)
+        val oldRelations = chunks.flatMap { relationsFor(it) }
+        val oldContinuations = chunks.flatMap { continuationsFor(it) }
+        applyWakeChanges(oldRelations, relations, WakeRelation::requestId, ::deleteRelations, ::putRelations)
+        applyWakeChanges(oldContinuations, continuations, WakeContinuation::outgoing, ::deleteContinuations, ::putContinuations)
     }
 
     @Query(

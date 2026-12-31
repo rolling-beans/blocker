@@ -146,4 +146,18 @@
     <string name="feature_wake_api_method_screen_off_job">Menjalankan tugas latar belakang saat layar mati</string>
     <string name="feature_wake_api_method_screen_off_overlay">Menjaga jendela overlay saat layar mati</string>
     <string name="feature_wake_api_method_screen_off_self_bind">Proses saling mengikat saat layar mati</string>
+    <string name="feature_wake_api_collection">Riwayat pengaktifan</string>
+    <string name="feature_wake_api_collection_auto">Otomatis</string>
+    <string name="feature_wake_api_collection_manual">Manual</string>
+    <string name="feature_wake_api_collection_off">Nonaktif</string>
+    <string name="feature_wake_api_collection_period">Interval pemeriksaan</string>
+    <string name="feature_wake_api_collection_auto_help">Android dapat menunda pemeriksaan. Interval panjang dapat melewatkan peristiwa dan menunda aturan baru.</string>
+    <string name="feature_wake_api_collection_manual_help">Riwayat hanya diperbarui saat mengetuk Periksa sekarang.</string>
+    <string name="feature_wake_api_collection_off_help">Pengumpulan nonaktif. Riwayat yang tersimpan masih tersedia.</string>
+    <string name="feature_wake_api_collection_rules">Tidak ada aturan otomatis baru di latar belakang. Kontrol manual dan pemblokiran tetap ada. Aturan firewall usang masih dapat dihapus.</string>
+    <string name="feature_wake_api_collection_failed">Tidak dapat menyimpan setelan riwayat</string>
+    <string name="feature_wake_api_collection_idle">Tidak ada pemeriksaan aktif</string>
+    <string name="feature_wake_api_collection_schedule">Interval %1$s. Android dapat menunda pemeriksaan berikutnya.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d mnt</string>
+    <string name="feature_wake_api_collection_hours">%1$d j</string>
 </resources>

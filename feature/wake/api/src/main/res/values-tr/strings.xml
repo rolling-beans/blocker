@@ -170,4 +170,18 @@
     <string name="feature_wake_api_method_screen_off_job">Ekran kapalıyken arka plan görevi çalıştırıyor</string>
     <string name="feature_wake_api_method_screen_off_overlay">Ekran kapalıyken üst pencere açık tutuyor</string>
     <string name="feature_wake_api_method_screen_off_self_bind">Ekran kapalıyken kendi kendini bağlayan işlem</string>
+    <string name="feature_wake_api_collection">Uyandırma geçmişi</string>
+    <string name="feature_wake_api_collection_auto">Otomatik</string>
+    <string name="feature_wake_api_collection_manual">Elle</string>
+    <string name="feature_wake_api_collection_off">Kapalı</string>
+    <string name="feature_wake_api_collection_period">Denetim aralığı</string>
+    <string name="feature_wake_api_collection_auto_help">Android denetimi geciktirebilir. Uzun aralıklar bazı olayların atlanmasına ve yeni kuralların gecikmesine neden olabilir.</string>
+    <string name="feature_wake_api_collection_manual_help">Geçmiş yalnızca Şimdi denetle seçildiğinde güncellenir.</string>
+    <string name="feature_wake_api_collection_off_help">Kayıt kapalı. Kaydedilmiş geçmişi görüntüleyebilirsiniz.</string>
+    <string name="feature_wake_api_collection_rules">Arka planda yeni otomatik kural eklenmez. Elle denetim ve mevcut engeller korunur. Eski güvenlik duvarı kuralları kaldırılabilir.</string>
+    <string name="feature_wake_api_collection_failed">Geçmiş ayarları kaydedilemedi</string>
+    <string name="feature_wake_api_collection_idle">Denetim yapılmıyor</string>
+    <string name="feature_wake_api_collection_schedule">Aralık %1$s. Android sonraki denetimi geciktirebilir.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d dk</string>
+    <string name="feature_wake_api_collection_hours">%1$d sa</string>
 </resources>

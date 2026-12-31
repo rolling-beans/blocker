@@ -51,4 +51,12 @@ message UserPreferences {
     string app_display_language = 18;
     string lib_display_language = 19;
     bool auto_block_enabled = 21;
+    WakeCollectionModeProto wake_collection_mode = 22;
+    int32 wake_interval_minutes = 23;
+}
+
+enum WakeCollectionModeProto {
+    WAKE_COLLECTION_AUTOMATIC = 0;
+    WAKE_COLLECTION_MANUAL = 1;
+    WAKE_COLLECTION_OFF = 2;
 }

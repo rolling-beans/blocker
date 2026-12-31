@@ -194,4 +194,18 @@
     <string name="feature_wake_api_method_screen_off_job">Exécute une tâche en arrière-plan écran éteint</string>
     <string name="feature_wake_api_method_screen_off_overlay">Maintient une fenêtre superposée écran éteint</string>
     <string name="feature_wake_api_method_screen_off_self_bind">Processus auto-lié écran éteint</string>
+    <string name="feature_wake_api_collection">Historique des réveils</string>
+    <string name="feature_wake_api_collection_auto">Automatique</string>
+    <string name="feature_wake_api_collection_manual">Manuel</string>
+    <string name="feature_wake_api_collection_off">Désactivé</string>
+    <string name="feature_wake_api_collection_period">Intervalle des vérifications</string>
+    <string name="feature_wake_api_collection_auto_help">Android peut reporter les vérifications. Un intervalle long risque de masquer des événements et de retarder les nouvelles règles.</string>
+    <string name="feature_wake_api_collection_manual_help">L’historique est actualisé uniquement via Vérifier maintenant.</string>
+    <string name="feature_wake_api_collection_off_help">La collecte est désactivée. L’historique enregistré reste accessible.</string>
+    <string name="feature_wake_api_collection_rules">Aucune nouvelle règle automatique en arrière-plan. Les commandes manuelles et les blocages sont conservés. Les règles obsolètes du pare-feu peuvent être supprimées.</string>
+    <string name="feature_wake_api_collection_failed">Impossible d’enregistrer les paramètres de l’historique</string>
+    <string name="feature_wake_api_collection_idle">Aucune vérification en cours</string>
+    <string name="feature_wake_api_collection_schedule">Intervalle de %1$s. Android peut reporter la prochaine vérification.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d min</string>
+    <string name="feature_wake_api_collection_hours">%1$d h</string>
 </resources>

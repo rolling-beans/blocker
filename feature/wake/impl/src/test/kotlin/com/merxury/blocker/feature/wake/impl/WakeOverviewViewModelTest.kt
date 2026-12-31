@@ -12,6 +12,8 @@ import com.merxury.blocker.core.domain.wake.ObserveWakeAvailabilityUseCase
 import com.merxury.blocker.core.domain.wake.ObserveWakeOverviewUseCase
 import com.merxury.blocker.core.domain.wake.RequestWakeCheckUseCase
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.preference.WakeCollectionMode
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.model.system.DeviceUser
@@ -256,5 +258,18 @@ class WakeOverviewViewModelTest {
             val hiddenWithManaged = awaitItem() as WakeOverviewUiState.Ready
             assertThat(hiddenWithManaged.keepAlive.map { it.packageName }).containsExactly("system.app")
         }
+    }
+    @Test
+    fun givenSavedManualInterval_whenTurningCollectionOff_thenPreferenceSurvivesAndCheckDoesNothing() = runTest {
+        val paused = WakeCollection(WakeCollectionMode.OFF, 180)
+        viewModel.setCollection(paused)
+        runCurrent()
+        viewModel.collection.test {
+            assertThat(awaitItem()).isEqualTo(paused)
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel.checkNow()
+        runCurrent()
+        assertThat(runs.requests).isEqualTo(0)
     }
 }

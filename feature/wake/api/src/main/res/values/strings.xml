@@ -223,4 +223,18 @@
         <item quantity="one">%d trusted app</item>
         <item quantity="other">%d trusted apps</item>
     </plurals>
+    <string name="feature_wake_api_collection">Wake history</string>
+    <string name="feature_wake_api_collection_auto">Automatic</string>
+    <string name="feature_wake_api_collection_manual">Manual</string>
+    <string name="feature_wake_api_collection_off">Off</string>
+    <string name="feature_wake_api_collection_period">Check interval</string>
+    <string name="feature_wake_api_collection_auto_help">Android may delay checks. Longer gaps can leave events unrecorded and delay new automatic rules.</string>
+    <string name="feature_wake_api_collection_manual_help">History only updates when you tap Check now.</string>
+    <string name="feature_wake_api_collection_off_help">Collection is off. Saved history is still available.</string>
+    <string name="feature_wake_api_collection_rules">No new automatic rules are added in the background. Manual controls and existing blocks remain available. Obsolete firewall rules can still be removed.</string>
+    <string name="feature_wake_api_collection_failed">Could not save wake history settings</string>
+    <string name="feature_wake_api_collection_idle">No check in progress</string>
+    <string name="feature_wake_api_collection_schedule">Check interval is %1$s. Android may delay the next check.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d min</string>
+    <string name="feature_wake_api_collection_hours">%1$d h</string>
 </resources>

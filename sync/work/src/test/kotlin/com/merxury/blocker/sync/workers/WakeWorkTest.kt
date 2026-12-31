@@ -24,10 +24,14 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.ListenableFuture
 import com.merxury.blocker.core.data.wake.WakeAuthorizationRepository
+import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.preference.WakeCollectionMode
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
+import com.merxury.blocker.core.testing.repository.TestUserDataRepository
+import com.merxury.blocker.core.testing.repository.defaultUserData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -57,6 +61,7 @@ private class HeldRun {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
 class WakeWorkTest {
+    private val preferences = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     private val context get() = RuntimeEnvironment.getApplication() as Application
     private val channel = FakePrivilegedChannel(ChannelState.Unavailable(UnavailableReason.NOT_CHECKED))
     private val runs = mutableListOf<HeldRun>()
@@ -93,7 +98,7 @@ class WakeWorkTest {
         return WorkManager.getInstance(context)
     }
 
-    private fun TestScope.wakeWork() = WakeWork(context, WakeAuthorizationRepository(channel), backgroundScope)
+    private fun TestScope.wakeWork() = WakeWork(context, WakeAuthorizationRepository(channel), preferences, backgroundScope)
 
     private fun WorkManager.pending(name: String): WorkInfo = getWorkInfosForUniqueWork(name).get().single { !it.state.isFinished }
 
@@ -280,5 +285,37 @@ class WakeWorkTest {
 
         assertThat(updates).hasSize(2)
         assertThat(work.getWorkInfosForUniqueWork("wake-history-update").get()).hasSize(1)
+    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenPeriodicWork_whenChangingPolicy_thenOnlyAutomaticKeepsOneConfiguredPeriod() = runTest {
+        val work = initializeWork()
+        val name = "wake-history-periodic"
+        fun active() = work.getWorkInfosForUniqueWork(name).get().filterNot { it.state.isFinished }
+
+        assertThat(active().single().periodicityInfo?.repeatIntervalMillis).isEqualTo(1_800_000L)
+        preferences.setWakeCollection(WakeCollection(intervalMinutes = 180))
+        runCurrent()
+        assertThat(active().single().periodicityInfo?.repeatIntervalMillis).isEqualTo(10_800_000L)
+        for (mode in listOf(WakeCollectionMode.MANUAL, WakeCollectionMode.OFF)) {
+            preferences.setWakeCollection(WakeCollection(mode))
+            runCurrent()
+            assertThat(active()).isEmpty()
+        }
+        preferences.setWakeCollection(WakeCollection())
+        runCurrent()
+        assertThat(active()).hasSize(1)
+    }
+
+    @Test
+    fun givenManualMode_whenEditingRules_thenOnlyTheButtonShowsCollectionInProgress() = runTest {
+        preferences.setWakeCollection(WakeCollection(WakeCollectionMode.MANUAL))
+        val requester = wakeWork()
+        val work = initializeWork(requester)
+        requester.requestRun()
+        assertThat(requester.isRunning.first()).isFalse()
+        requester.requestRun(userInitiated = true)
+        assertThat(work.pending("wake-history-manual").tags).contains("wake-user-check")
+        assertThat(requester.isRunning.first()).isTrue()
     }
 }

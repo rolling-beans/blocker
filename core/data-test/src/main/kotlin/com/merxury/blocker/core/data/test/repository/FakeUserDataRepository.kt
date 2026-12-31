@@ -27,6 +27,7 @@ import com.merxury.blocker.core.model.preference.RuleServerProvider
 import com.merxury.blocker.core.model.preference.SortingOrder
 import com.merxury.blocker.core.model.preference.TopAppType
 import com.merxury.blocker.core.model.preference.UserPreferenceData
+import com.merxury.blocker.core.model.preference.WakeCollection
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -108,6 +109,8 @@ class FakeUserDataRepository @Inject constructor(
     }
 
     override suspend fun getLibDisplayLanguage(): String = "en-US"
+
+    override suspend fun setWakeCollection(settings: WakeCollection) = blockerPreferenceDataSource.setWakeCollection(settings)
 
     override suspend fun setAutoBlockEnabled(enabled: Boolean) {
         blockerPreferenceDataSource.setAutoBlockEnabled(enabled)

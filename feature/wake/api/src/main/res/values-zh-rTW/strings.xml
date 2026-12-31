@@ -196,4 +196,18 @@
     <string name="feature_wake_api_method_screen_off_job">螢幕關閉時執行背景工作</string>
     <string name="feature_wake_api_method_screen_off_overlay">螢幕關閉時保持懸浮視窗</string>
     <string name="feature_wake_api_method_screen_off_self_bind">螢幕關閉時處理程序自我繫結</string>
+    <string name="feature_wake_api_collection">喚醒記錄收集</string>
+    <string name="feature_wake_api_collection_auto">自動</string>
+    <string name="feature_wake_api_collection_manual">手動</string>
+    <string name="feature_wake_api_collection_off">關閉</string>
+    <string name="feature_wake_api_collection_period">檢查間隔</string>
+    <string name="feature_wake_api_collection_auto_help">Android 可能延後檢查。間隔過長可能導致部分事件遺失，並延遲套用新規則。</string>
+    <string name="feature_wake_api_collection_manual_help">僅在輕觸「立即檢查」時更新記錄。</string>
+    <string name="feature_wake_api_collection_off_help">已停止收集，仍可檢視歷史記錄。</string>
+    <string name="feature_wake_api_collection_rules">背景不會再新增自動規則。手動控制和現有封鎖仍有效，過期的防火牆規則仍可能被移除。</string>
+    <string name="feature_wake_api_collection_failed">無法儲存喚醒記錄設定</string>
+    <string name="feature_wake_api_collection_idle">目前未進行檢查</string>
+    <string name="feature_wake_api_collection_schedule">每隔 %1$s 檢查一次。Android 可能延後下次檢查。</string>
+    <string name="feature_wake_api_collection_minutes">%1$d 分鐘</string>
+    <string name="feature_wake_api_collection_hours">%1$d 小時</string>
 </resources>

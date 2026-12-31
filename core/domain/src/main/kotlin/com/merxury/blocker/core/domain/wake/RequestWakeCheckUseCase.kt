@@ -15,7 +15,7 @@ class RequestWakeCheckUseCase @Inject constructor(
     /** Returns whether a wake collection was requested. */
     suspend operator fun invoke(): Boolean = when (observeAvailability().first()) {
         WakeAvailability.Collecting, is WakeAvailability.Ready -> {
-            runs.requestRun()
+            runs.requestRun(userInitiated = true)
             true
         }
 

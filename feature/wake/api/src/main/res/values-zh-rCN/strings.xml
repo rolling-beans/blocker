@@ -196,4 +196,18 @@
     <plurals name="feature_wake_api_section_trusted_apps">
         <item quantity="other">%d 个已信任的应用</item>
     </plurals>
+    <string name="feature_wake_api_collection">唤醒记录采集</string>
+    <string name="feature_wake_api_collection_auto">自动</string>
+    <string name="feature_wake_api_collection_manual">手动</string>
+    <string name="feature_wake_api_collection_off">关闭</string>
+    <string name="feature_wake_api_collection_period">检查间隔</string>
+    <string name="feature_wake_api_collection_auto_help">Android 可能推迟检查。间隔过长会导致部分事件丢失，新规则也可能延迟生效。</string>
+    <string name="feature_wake_api_collection_manual_help">仅在点按「立即检测」时更新记录。</string>
+    <string name="feature_wake_api_collection_off_help">已停止采集，仍可查看历史记录。</string>
+    <string name="feature_wake_api_collection_rules">后台不会再添加自动规则。手动控制和现有拦截仍然有效，过期的防火墙规则仍可能被移除。</string>
+    <string name="feature_wake_api_collection_failed">无法保存唤醒记录设置</string>
+    <string name="feature_wake_api_collection_idle">当前未检查</string>
+    <string name="feature_wake_api_collection_schedule">每隔 %1$s 检查一次。Android 可能推迟下一次检查。</string>
+    <string name="feature_wake_api_collection_minutes">%1$d 分钟</string>
+    <string name="feature_wake_api_collection_hours">%1$d 小时</string>
 </resources>

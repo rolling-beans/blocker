@@ -65,10 +65,10 @@ class WakeHistoryDaoTest {
         }
     }
 
-    @Test fun givenManyRelations_whenReplacingThem_thenDeletesRespectSqliteBindLimit() = runTest {
+    @Test fun givenManyRelations_whenReplacingThem_thenReadsRespectSqliteBindLimit() = runTest {
         val sizes = mutableListOf<Int>()
         val callback = RoomDatabase.QueryCallback { sql, args ->
-            if (sql.startsWith("DELETE FROM WakeContinuation WHERE incoming IN")) sizes.add(args.size)
+            if (sql.startsWith("SELECT * FROM WakeContinuation WHERE incoming IN")) sizes.add(args.size)
         }
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java)
             .setQueryCallback(callback, Runnable::run).allowMainThreadQueries().build()
@@ -206,6 +206,31 @@ class WakeHistoryDaoTest {
             val oldestImported = db.detection().oldestImported()
             assertThat(oldestRecord).isEqualTo(batchWall)
             assertThat(oldestImported).isLessThan(oldestRecord)
+        } finally {
+            db.close()
+        }
+    }
+    @Test
+    fun givenStableRelations_whenAnEdgeChangesAcrossChunks_thenOnlyTheDeltaIsWritten() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.history()
+            val ids = (1..700).map(Int::toString)
+            val links = ids.map { WakeRelation(it, "p$it", "matched") }
+            val edges = listOf(WakeContinuation("700", "1"), WakeContinuation("outside", "2"))
+            val untouched = WakeContinuation("unrelated", "old")
+            dao.putContinuations(listOf(untouched))
+            dao.replaceRelations(ids, links, edges)
+            val sql = db.openHelper.writableDatabase
+            // Abort on any rewrite of the stable row, including INSERT OR REPLACE.
+            sql.execSQL("CREATE TRIGGER no_reinsert BEFORE INSERT ON WakeRelation WHEN NEW.requestId = '1' BEGIN SELECT RAISE(ABORT, 'unchanged relation'); END")
+            sql.execSQL("CREATE TRIGGER no_edge_reinsert BEFORE INSERT ON WakeContinuation WHEN NEW.outgoing = '700' BEGIN SELECT RAISE(ABORT, 'unchanged edge'); END")
+            dao.replaceRelations(ids, links, edges)
+            val revised = links.dropLast(2) + links.last().copy(processId = "reassigned")
+            dao.replaceRelations(ids, revised, edges.take(1))
+            assertThat(db.detection().relations()).containsExactlyElementsIn(revised)
+            assertThat(db.detection().continuations()).containsExactly(untouched, edges.first())
         } finally {
             db.close()
         }

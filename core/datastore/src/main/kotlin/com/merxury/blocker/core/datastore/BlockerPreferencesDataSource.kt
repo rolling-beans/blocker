@@ -34,6 +34,8 @@ import com.merxury.blocker.core.model.preference.SortingOrder.ASCENDING
 import com.merxury.blocker.core.model.preference.SortingOrder.DESCENDING
 import com.merxury.blocker.core.model.preference.TopAppType
 import com.merxury.blocker.core.model.preference.UserPreferenceData
+import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.preference.WakeCollectionMode
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -143,6 +145,15 @@ class BlockerPreferencesDataSource @Inject constructor(
             appDisplayLanguage = it.appDisplayLanguage,
             libDisplayLanguage = it.libDisplayLanguage,
             autoBlockEnabled = it.autoBlockEnabled,
+            wakeCollection = WakeCollection(
+                mode = when (it.wakeCollectionMode) {
+                    WakeCollectionModeProto.WAKE_COLLECTION_AUTOMATIC -> WakeCollectionMode.AUTOMATIC
+                    WakeCollectionModeProto.WAKE_COLLECTION_MANUAL -> WakeCollectionMode.MANUAL
+                    else -> WakeCollectionMode.OFF
+                },
+                intervalMinutes = it.wakeIntervalMinutes.takeIf { minutes -> minutes in WakeCollection.intervals }
+                    ?: WakeCollection.DEFAULT_INTERVAL,
+            ),
         )
     }
 
@@ -324,6 +335,19 @@ class BlockerPreferencesDataSource @Inject constructor(
     suspend fun setAutoBlockEnabled(enabled: Boolean) {
         userPreferences.updateData {
             it.copy { this.autoBlockEnabled = enabled }
+        }
+    }
+
+    suspend fun setWakeCollection(settings: WakeCollection) {
+        userPreferences.updateData {
+            it.copy {
+                wakeCollectionMode = when (settings.mode) {
+                    WakeCollectionMode.AUTOMATIC -> WakeCollectionModeProto.WAKE_COLLECTION_AUTOMATIC
+                    WakeCollectionMode.MANUAL -> WakeCollectionModeProto.WAKE_COLLECTION_MANUAL
+                    WakeCollectionMode.OFF -> WakeCollectionModeProto.WAKE_COLLECTION_OFF
+                }
+                wakeIntervalMinutes = settings.intervalMinutes
+            }
         }
     }
 }

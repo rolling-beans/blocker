@@ -38,4 +38,5 @@ data class UserPreferenceData(
     val appDisplayLanguage: String,
     val libDisplayLanguage: String,
     val autoBlockEnabled: Boolean = false,
+    val wakeCollection: WakeCollection = WakeCollection(),
 )

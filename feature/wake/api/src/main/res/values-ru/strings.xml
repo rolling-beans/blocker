@@ -277,4 +277,18 @@
         <item quantity="many">Осталось включено %d точек скрытого автозапуска</item>
         <item quantity="other">Осталось включено %d точки скрытого автозапуска</item>
     </plurals>
+    <string name="feature_wake_api_collection">Сбор истории пробуждений</string>
+    <string name="feature_wake_api_collection_auto">Автоматически</string>
+    <string name="feature_wake_api_collection_manual">Вручную</string>
+    <string name="feature_wake_api_collection_off">Отключено</string>
+    <string name="feature_wake_api_collection_period">Интервал проверок</string>
+    <string name="feature_wake_api_collection_auto_help">Android может отложить проверку. При длинных интервалах часть событий может потеряться, а новые правила будут применены позже.</string>
+    <string name="feature_wake_api_collection_manual_help">История обновляется только по кнопке «Проверить сейчас».</string>
+    <string name="feature_wake_api_collection_off_help">Сбор отключён. Сохранённая история доступна для просмотра.</string>
+    <string name="feature_wake_api_collection_rules">Новые автоматические правила в фоне не добавляются. Ручное управление и существующие блокировки сохраняются. Устаревшие правила IFW по-прежнему могут удаляться.</string>
+    <string name="feature_wake_api_collection_failed">Не удалось сохранить настройки сбора истории</string>
+    <string name="feature_wake_api_collection_idle">Проверка не запущена</string>
+    <string name="feature_wake_api_collection_schedule">Интервал проверок — %1$s. Android может отложить следующую проверку.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d мин</string>
+    <string name="feature_wake_api_collection_hours">%1$d ч</string>
 </resources>

@@ -1,0 +1,87 @@
+name: Wake collection checks
+
+on:
+  push:
+    branches: [feature/wake-collection]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wake-collection-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.repository == 'rolling-beans/blocker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+      - name: Configure Gradle
+        run: |
+          mkdir -p ~/.gradle
+          cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+      - name: Compile the debug APK and run wake tests
+        run: |
+          ./gradlew --continue --console=plain -Proborazzi.test.verify=false \
+            :app-compose:assembleDebug \
+            :core:datastore:testDebugUnitTest --tests '*BlockerPreferencesDataSourceTest' \
+            :core:database:testDebugUnitTest --tests '*.wake.*' \
+            :core:domain:testDebugUnitTest --tests '*.wake.*' \
+            :sync:work:testDebugUnitTest --tests '*Wake*Test' \
+            :feature:wake:impl:testDebugUnitTest --tests '*WakeOverview*Test'
+      - name: Check APK and summarize tests
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          suites = [ET.parse(p).getroot() for p in Path('.').glob('**/build/test-results/testDebugUnitTest/TEST-*.xml')]
+          for attr in ['tests', 'failures', 'errors', 'skipped']:
+              print(attr, sum(int(s.get(attr, 0)) for s in suites))
+          for s in suites:
+              for f in s.findall('testcase/failure'):
+                  print(s.get('name'), f.get('message', '')[:800])
+          if not suites:
+              raise SystemExit('No test suites')
+          PY
+          for apk in app-compose/build/outputs/apk/debug/*.apk; do
+            sha256sum "$apk"
+            "$(find "$ANDROID_HOME"/build-tools -name apksigner | sort -V | tail -1)" verify "$apk"
+            "$ANDROID_HOME"/cmdline-tools/latest/bin/apkanalyzer manifest application-id "$apk"
+          done
+      - name: Save debug APK
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Blocker-wake-debug
+          path: app-compose/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 10
+      - name: Check formatting and render the overview
+        if: success()
+        run: |
+          ./gradlew --no-configuration-cache spotlessCheck --continue
+          ./gradlew :feature:wake:impl:recordRoborazziDebug --tests '*WakeOverviewScreenScreenshotTest'
+      - name: Save verification reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Wake-checks
+          path: |
+            **/build/test-results/testDebugUnitTest/TEST-*.xml
+            feature/wake/impl/src/test/screenshots/WakeOverview*.png
+          retention-days: 5

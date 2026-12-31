@@ -19,73 +19,125 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
+import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.data.wake.WakeAuthorizationRepository
 import com.merxury.blocker.core.data.wake.WakeRunRequester
 import com.merxury.blocker.core.di.ApplicationScope
 import com.merxury.blocker.core.domain.wake.WakeProtectionManager
+import com.merxury.blocker.core.model.preference.WakeCollection
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val USER_CHECK = "wake-user-check"
+private const val PERIOD_MINUTES = "wake-period-minutes"
 
 @HiltWorker
 class WakeHistoryWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val protection: WakeProtectionManager,
+    private val preferences: UserDataRepository,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (runAttemptCount >= MAX_RETRY_ATTEMPTS) return Result.failure()
-        return if (protection.reconcile()) Result.success() else retryOrFail()
+        val button = inputData.getBoolean(USER_CHECK, false)
+        val interval = inputData.getInt(PERIOD_MINUTES, 0)
+        val policy = try {
+            preferences.userData.first().wakeCollection
+        } catch (e: IOException) {
+            Timber.w(e, "Cannot read wake collection settings")
+            return retryOrFail()
+        }
+        // Jobs already queued before an edit (including the old untagged jobs) must
+        // never turn a rule change, package install or retry into a manual capture.
+        if (button && !policy.manualAllowed) return Result.success()
+        if (interval != 0 && (!policy.automatic || interval != policy.intervalMinutes)) return Result.success()
+        val success = protection.reconcile {
+            val current = preferences.userData.first().wakeCollection
+            if (button) {
+                current.manualAllowed && (current.automatic || runAttemptCount == 0)
+            } else {
+                current.automatic && (interval == 0 || current.intervalMinutes == interval)
+            }
+        }
+        return if (success) Result.success() else retryOrFail()
     }
 }
 
-/**
- * Schedules the wake feature's collection: every 30 minutes, after other packages change, and as
- * soon as the privileged channel becomes ready or changes identity while no collection is waiting
- * or running, such as after the grant at first launch. It only observes the channel; acquiring it
- * is up to the channel and the screens.
- */
+/** Periodic history is optional. Startup, authorization and package events also maintain IFW. */
 @Singleton
 class WakeWork @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val authorization: WakeAuthorizationRepository,
+    private val preferences: UserDataRepository,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) : WakeRunRequester {
     private val initialized = AtomicBoolean(false)
 
-    override val isRunning: Flow<Boolean>
-        get() = WorkManager.getInstance(context).getWorkInfosFlow(activeOneTimeWork)
-            .map { workInfos ->
-                workInfos.any { info ->
-                    info.state == WorkInfo.State.RUNNING ||
-                        (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount == 0)
-                }
-            }
-            .distinctUntilChanged()
+    private val policies = preferences.userData
+        .map { it.wakeCollection }
+        .distinctUntilChanged()
+        .catch { failure ->
+            if (failure !is IOException) throw failure
+            Timber.w(failure, "Cannot observe wake collection settings")
+        }
 
-    override fun requestRun() {
-        // A collector may already have read the old overrides or be waiting to retry.
-        enqueue(context, ExistingWorkPolicy.REPLACE, REQUESTED_WORK)
+    override val isRunning: Flow<Boolean>
+        get() = combine(WorkManager.getInstance(context).getWorkInfosFlow(activeOneTimeWork), policies) { workInfos, policy ->
+            workInfos.any { info ->
+                val visible = policy.automatic || (policy.manualAllowed && USER_CHECK in info.tags)
+                visible && (info.state == WorkInfo.State.RUNNING || (info.state == WorkInfo.State.ENQUEUED && info.runAttemptCount == 0))
+            }
+        }.distinctUntilChanged()
+
+    override fun requestRun(userInitiated: Boolean) {
+        if (userInitiated) {
+            // Keep the user's request separate from automatic rule edits and their retries.
+            val request = OneTimeWorkRequestBuilder<DelegatingWorker>()
+                .addTag(USER_CHECK)
+                .setInputData(WakeHistoryWorker::class.delegatedData { putBoolean(USER_CHECK, true) })
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(MANUAL_WORK, ExistingWorkPolicy.KEEP, request)
+        } else {
+            enqueue(context, ExistingWorkPolicy.REPLACE, REQUESTED_WORK)
+        }
+    }
+
+    private fun schedule(policy: WakeCollection) {
+        val work = WorkManager.getInstance(context)
+        if (!policy.automatic) {
+            work.cancelUniqueWork(PERIODIC_WORK)
+            if (!policy.manualAllowed) work.cancelUniqueWork(MANUAL_WORK)
+            return
+        }
+        val minutes = policy.intervalMinutes
+        work.enqueueUniquePeriodicWork(
+            PERIODIC_WORK,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<DelegatingWorker>(minutes.toLong(), TimeUnit.MINUTES)
+                .setInitialDelay(minutes.toLong(), TimeUnit.MINUTES)
+                .setInputData(WakeHistoryWorker::class.delegatedData { putInt(PERIOD_MINUTES, minutes) })
+                .build(),
+        )
     }
 
     fun initialize() {
         if (!initialized.compareAndSet(false, true)) return
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            "wake-history-periodic",
-            ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<DelegatingWorker>(30, TimeUnit.MINUTES)
-                .setInitialDelay(30, TimeUnit.MINUTES)
-                .setInputData(WakeHistoryWorker::class.delegatedData()).build(),
-        )
         // Android 8+ restricts manifest delivery for other packages' installs and updates.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ContextCompat.registerReceiver(
@@ -97,19 +149,28 @@ class WakeWork @Inject constructor(
         }
         enqueue(context)
         scope.launch {
-            // Any identity reads, root and system also write. A run already waiting or running
-            // stays: the run itself connects the channel quietly, so replacing it here would
-            // cancel it, and a run backing off after the channel was lost would restart at once.
-            authorization.readyIdentity.collect { if (it != null) enqueue(context) }
+            var previous: WakeCollection? = null
+            combine(policies, authorization.readyIdentity) { policy, identity -> policy to identity }
+                .collect { (policy, identity) ->
+                    if (policy != previous) {
+                        schedule(policy)
+                        previous = policy
+                    } else if (identity != null) {
+                        // Never restart a collector that is running or backing off.
+                        enqueue(context)
+                    }
+                }
         }
     }
 
     companion object {
+        private const val PERIODIC_WORK = "wake-history-periodic"
+        private const val MANUAL_WORK = "wake-history-manual"
         private const val UPDATE_WORK = "wake-history-update"
         private const val REQUESTED_WORK = "wake-history-requested"
         internal const val PACKAGE_CHANGE_WORK = "wake-history-package-change"
         private val activeOneTimeWork = WorkQuery.Builder
-            .fromUniqueWorkNames(listOf(UPDATE_WORK, REQUESTED_WORK, PACKAGE_CHANGE_WORK))
+            .fromUniqueWorkNames(listOf(UPDATE_WORK, REQUESTED_WORK, PACKAGE_CHANGE_WORK, MANUAL_WORK))
             .addStates(listOf(WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING))
             .build()
 

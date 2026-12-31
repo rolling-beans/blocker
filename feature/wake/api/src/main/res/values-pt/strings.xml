@@ -194,4 +194,18 @@
     <string name="feature_wake_api_method_screen_off_job">Executa uma tarefa em segundo plano com o ecrã desligado</string>
     <string name="feature_wake_api_method_screen_off_overlay">Mantém uma janela sobreposta com o ecrã desligado</string>
     <string name="feature_wake_api_method_screen_off_self_bind">Processo autovinculado com o ecrã desligado</string>
+    <string name="feature_wake_api_collection">Histórico de ativações</string>
+    <string name="feature_wake_api_collection_auto">Automático</string>
+    <string name="feature_wake_api_collection_manual">Manual</string>
+    <string name="feature_wake_api_collection_off">Desativado</string>
+    <string name="feature_wake_api_collection_period">Intervalo de verificação</string>
+    <string name="feature_wake_api_collection_auto_help">O Android pode adiar verificações. Intervalos longos podem omitir eventos e atrasar novas regras.</string>
+    <string name="feature_wake_api_collection_manual_help">O histórico só é atualizado ao tocar em Verificar agora.</string>
+    <string name="feature_wake_api_collection_off_help">Recolha desativada. O histórico guardado continua disponível.</string>
+    <string name="feature_wake_api_collection_rules">Não são adicionadas regras automáticas em segundo plano. Os controlos manuais e os bloqueios mantêm-se. As regras obsoletas da firewall podem ser removidas.</string>
+    <string name="feature_wake_api_collection_failed">Não foi possível guardar as definições do histórico</string>
+    <string name="feature_wake_api_collection_idle">Sem verificações em curso</string>
+    <string name="feature_wake_api_collection_schedule">Intervalo de %1$s. O Android pode adiar a próxima verificação.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d min</string>
+    <string name="feature_wake_api_collection_hours">%1$d h</string>
 </resources>

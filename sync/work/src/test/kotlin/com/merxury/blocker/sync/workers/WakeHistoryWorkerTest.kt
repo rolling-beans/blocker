@@ -9,6 +9,7 @@ import androidx.work.ListenableWorker.Result
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.wake.WakeImport
 import com.merxury.blocker.core.data.wake.WakeProtectionRepository
@@ -16,6 +17,8 @@ import com.merxury.blocker.core.data.wake.WakeRepository
 import com.merxury.blocker.core.data.wake.WakeRuleLock
 import com.merxury.blocker.core.data.wake.WakeWrites
 import com.merxury.blocker.core.domain.wake.WakeProtectionManager
+import com.merxury.blocker.core.model.preference.WakeCollection
+import com.merxury.blocker.core.model.preference.WakeCollectionMode
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.wake.WakeContinuation
 import com.merxury.blocker.core.model.wake.WakeFindingDay
@@ -24,6 +27,8 @@ import com.merxury.blocker.core.model.wake.WakeRecord
 import com.merxury.blocker.core.model.wake.WakeRelation
 import com.merxury.blocker.core.model.wake.WakeSourceStatus
 import com.merxury.blocker.core.model.wake.WakeVerdictDay
+import com.merxury.blocker.core.testing.repository.TestUserDataRepository
+import com.merxury.blocker.core.testing.repository.defaultUserData
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -36,6 +41,7 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class WakeHistoryWorkerTest {
+    private val preferences = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val repository = WakeAccessProbe()
 
@@ -67,13 +73,37 @@ class WakeHistoryWorkerTest {
         assertThat(repository.accessChecks).isEqualTo(0)
     }
 
-    private fun TestScope.worker(attempt: Int = 0): WakeHistoryWorker {
+    @Test
+    fun givenManualMode_whenOldPeriodicWorkStarts_thenTheWorkerDoesNotRequestAccess() = runTest {
+        preferences.setWakeCollection(WakeCollection(WakeCollectionMode.MANUAL))
+        assertThat(worker(interval = 30).doWork()).isEqualTo(Result.success())
+        assertThat(repository.accessChecks).isEqualTo(0)
+    }
+
+    @Test
+    fun givenOffMode_whenAnOldButtonRequestStarts_thenItDoesNothing() = runTest {
+        preferences.setWakeCollection(WakeCollection(WakeCollectionMode.OFF))
+        assertThat(worker(button = true).doWork()).isEqualTo(Result.success())
+        assertThat(repository.accessChecks).isEqualTo(0)
+    }
+
+    @Test
+    fun givenLongerInterval_whenTheOldPeriodFires_thenOnlyTheNewIntervalIsAccepted() = runTest {
+        preferences.setWakeCollection(WakeCollection(intervalMinutes = 180))
+        assertThat(worker(interval = 30).doWork()).isEqualTo(Result.success())
+        assertThat(repository.accessChecks).isEqualTo(0)
+        assertThat(worker(interval = 180).doWork()).isEqualTo(Result.success())
+        assertThat(repository.accessChecks).isEqualTo(1)
+    }
+
+    private fun TestScope.worker(attempt: Int = 0, button: Boolean = false, interval: Int = 0): WakeHistoryWorker {
         val manager = WakeProtectionManager(repository, UnusedWakeProtection, WakeRuleLock(), StandardTestDispatcher(testScheduler))
         return TestListenableWorkerBuilder<WakeHistoryWorker>(context)
             .setRunAttemptCount(attempt)
+            .setInputData(workDataOf("wake-user-check" to button, "wake-period-minutes" to interval))
             .setWorkerFactory(
                 object : WorkerFactory() {
-                    override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) = WakeHistoryWorker(appContext, workerParameters, manager)
+                    override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) = WakeHistoryWorker(appContext, workerParameters, manager, preferences)
                 },
             )
             .build()

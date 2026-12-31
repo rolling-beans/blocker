@@ -146,4 +146,18 @@
     <string name="feature_wake_api_method_screen_off_job">Chạy tác vụ nền khi tắt màn hình</string>
     <string name="feature_wake_api_method_screen_off_overlay">Giữ cửa sổ nổi khi tắt màn hình</string>
     <string name="feature_wake_api_method_screen_off_self_bind">Tiến trình tự liên kết khi tắt màn hình</string>
+    <string name="feature_wake_api_collection">Lịch sử đánh thức</string>
+    <string name="feature_wake_api_collection_auto">Tự động</string>
+    <string name="feature_wake_api_collection_manual">Thủ công</string>
+    <string name="feature_wake_api_collection_off">Tắt</string>
+    <string name="feature_wake_api_collection_period">Khoảng thời gian kiểm tra</string>
+    <string name="feature_wake_api_collection_auto_help">Android có thể trì hoãn kiểm tra. Khoảng cách dài có thể làm mất sự kiện và làm chậm việc áp dụng quy tắc mới.</string>
+    <string name="feature_wake_api_collection_manual_help">Lịch sử chỉ cập nhật khi nhấn Kiểm tra ngay.</string>
+    <string name="feature_wake_api_collection_off_help">Đã tắt thu thập. Bạn vẫn có thể xem lịch sử đã lưu.</string>
+    <string name="feature_wake_api_collection_rules">Không thêm quy tắc tự động mới trong nền. Điều khiển thủ công và các mục chặn vẫn được giữ. Quy tắc tường lửa lỗi thời có thể bị xóa.</string>
+    <string name="feature_wake_api_collection_failed">Không thể lưu cài đặt lịch sử</string>
+    <string name="feature_wake_api_collection_idle">Không có kiểm tra nào đang chạy</string>
+    <string name="feature_wake_api_collection_schedule">Khoảng cách giữa các lần kiểm tra là %1$s. Android có thể trì hoãn lần tiếp theo.</string>
+    <string name="feature_wake_api_collection_minutes">%1$d phút</string>
+    <string name="feature_wake_api_collection_hours">%1$d giờ</string>
 </resources>
